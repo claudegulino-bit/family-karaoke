@@ -2308,58 +2308,50 @@ function kar_installed_version(): string {
 }
 
 // ---------------------------------------------------------------------------
-// LIST AND KEY SHARING BETWEEN MACHINES — OFF BY DESIGN. DO NOT REBUILD IT.
+// LIST AND PITCH SHARING BETWEEN THE OWNER'S MACS — ON, FOR NAMED SINGERS ONLY
 // ---------------------------------------------------------------------------
 //
-// the owner's rule, 2026-09-20, in his own words:
+// History. From 2026-09-20 to 2026-12-11 every Mac kept its own lists and nothing travelled:
+// the old sync trusted 439 stale "remove" notes and one run would have wiped 95% of another
+// Mac's lists. On 2026-12-11 the owner asked for it back, for HIS OWN lists only: "the list
+// gets synchronized, and the pitches get synchronized as well ... the last change is in
+// charge, and everybody also changes with it". Other singers stay per Mac.
 //
-//     "Every computer can have their own singers and their own songs for each singer.
-//      The only thing that we have to sync is the master database... A key changed in
-//      Cantoria becomes the official key for that song IN THAT COMPUTER, and if anyone
-//      wants to nullify it to sing it at 0, he can click on the little icon."
-//
-// So the ONLY thing shared is the song library — one Google Drive folder that his three
-// Macs point at. That needs no code at all. Singer lists and song keys belong to the
-// machine they were set on and never travel.
-//
-// ⚠ WHY THIS MUST NOT COME BACK. kar_sync() used to merge Best lists and pitch overrides
-// through a shared folder: newest wins, with removal tombstones so a delete beat an older
-// add. On 2026-09-19 the laptop's file carried 439 removal notes left by the rename and
-// de-duplication work. Measured against the Kitchen Mac's own file, a single successful sync
-// would have deleted 439 of its 461 list entries. It survived only because the sync
-// happened to be broken at the time. That is the whole argument, and it is not theoretical.
-//
-// A backup is a different thing and is fine: written out, never read back, restored only
-// by a person. See ~/casai_backups/cantoria_lists_2026-09-20/ and the copy in Drive under
-// "@ Cantoria". Each machine is now the only live copy of its own lists, so take one
-// whenever the lists are touched.
-//
-// The functions below are kept so every caller keeps working, and inert so none of them
-// can do anything. Do not "fix" the early return.
+// How it works (all of it below; nothing else in the program knows about it):
+//   * Switched on by ONE file in the shared Drive folder "@ Karaoke Sync" (a sibling of the
+//     songs folder): sync_settings.json = {"singers": [...], "max_removals": 5}. A Mac that
+//     does not share that Drive folder (a friend's Mac with its own songs) never sees it,
+//     so it never syncs. No file → this whole section does nothing.
+//   * Each Mac keeps a journal (data/sync_state.json): for every list entry and every saved
+//     pitch of those singers, its value and WHEN it last changed (unix time). A change is
+//     found by comparing the database with the journal, so every way of editing a list
+//     (A/B/C letters, arrows, Save pitch, clear a list, delete a song) is covered without
+//     touching those code paths.
+//   * Each Mac writes ONLY its own file, "@ Karaoke Sync/lists-<this Mac>.json", and reads
+//     the others'. Per entry, the newest change wins. A removal is a dated note, so it wins
+//     only if it is newer than the add or move it would undo.
+//   * The brake: if a merge would remove more than max_removals entries at once (songs off a
+//     list, or saved pitches),
+//     nothing is applied; data/sync_warning.json is written and the page shows a bar with
+//     two choices (take them off here too / keep them and put them back everywhere).
+//   * Before anything is applied, the database is backed up to data/backups/ (last 30 kept).
+//   * First run on a Mac: "@ Karaoke Sync/baseline.json" (the lists every Mac was given on
+//     2026-12-11) is the starting journal. Anything that differs from it counts as a change
+//     made here — EXCEPT a song missing here, which is NOT treated as a removal (a Mac that
+//     simply never had a song must not wipe it from the others).
 
+/** The shared folder, only if sharing is switched on. Never created by the program. */
 function kar_sync_dir(): ?string {
-    // ⚠ 2026-09-19: this used to trust config['sync_folder'] blindly and @mkdir it. On the Kitchen Mac
-    // that path belonged to ANOTHER Mac (/Users/<other>/My Drive/...), so is_dir() was false, the
-    // mkdir could not create a folder under someone else's home, and sync was silently OFF from
-    // 13 Sep — which is why 439 of its Best entries still named files the 18 Sep rename had
-    // renamed away. The shared folder is always a SIBLING of the songs folder, so derive it the
-    // way kar_sibling_dir() already derives the others, and never create a foreign absolute path.
-    $c = kar_cfg();
-    $cands = [];
-    if (!empty($c['sync_folder'])) {
-        $cfgd = rtrim((string)$c['sync_folder'], '/');
-        $cands[] = $cfgd;                                              // as configured
-        $cands[] = dirname(kar_songs_dir()) . '/' . basename($cfgd);   // same name, THIS Mac's Drive
-    }
-    // ⚠ 2026-09-20: this fallback used to be added UNCONDITIONALLY — a regression I introduced
-    // on 2026-09-19 which broke the documented off switch, so removing "sync_folder" from a
-    // config no longer turned sharing off. It is now only reached when sync_folder is set.
-    if (!empty($c['sync_folder'])) $cands[] = dirname(kar_songs_dir()) . '/@ Karaoke Sync';
-    if (!$cands) return null;                      // not configured -> sharing is OFF
-    foreach ($cands as $d) { if ($d !== '' && is_dir($d)) return $d; }
-    $d = end($cands);                 // create only the sibling beside the songs, never someone else's path
-    @mkdir($d, 0755, true);
-    return is_dir($d) ? $d : null;
+    if (!kar_is_local()) return null;
+    $d = dirname(kar_songs_dir()) . '/@ Karaoke Sync';
+    return is_file($d . '/sync_settings.json') ? $d : null;
+}
+
+function kar_sync_settings(string $dir): array {
+    $s = @json_decode((string)@file_get_contents($dir . '/sync_settings.json'), true);
+    if (!is_array($s)) return [];
+    $singers = array_values(array_filter(array_map('strval', (array)($s['singers'] ?? [])), 'strlen'));
+    return ['singers' => $singers, 'max_removals' => max(0, (int)($s['max_removals'] ?? 5))];
 }
 
 /** This Mac's name, used only to name its own file in the shared folder. */
@@ -2372,44 +2364,202 @@ function kar_machine(): string {
     return trim($n) !== '' ? trim($n) : 'this-Mac';
 }
 
-/** Everything this Mac currently knows, plus what it has deliberately removed. */
-function kar_sync_snapshot(PDO $db): array {
-    $best = [];
-    foreach ($db->query("SELECT person, filename, COALESCE(created_at, datetime('now','localtime')) at FROM karaoke_best") as $r) {
-        $best[] = [$r['person'], $r['filename'], $r['at']];
-    }
-    $pitch = [];
-    foreach ($db->query("SELECT filename, pitch, COALESCE(updated_at, datetime('now','localtime')) at FROM karaoke_pitches") as $r) {
-        $pitch[] = [$r['filename'], (int)$r['pitch'], $r['at']];
-    }
-    $gone = [];
-    foreach ($db->query("SELECT kind, k1, k2, at FROM karaoke_removals") as $r) {
-        $gone[] = [$r['kind'], $r['k1'], $r['k2'], $r['at']];
-    }
-    return ['machine' => kar_machine(), 'written_at' => date('Y-m-d H:i:s'),
-            'best' => $best, 'pitches' => $pitch, 'removals' => $gone];
+/** What the database holds right now for the shared singers.
+ *  best:  "person\x1ffile" => [tier, pos]      pitch: "person\x1ffile" => pitch */
+function kar_sync_local(PDO $db, array $singers): array {
+    $best = []; $pitch = [];
+    if (!$singers) return ['best' => $best, 'pitch' => $pitch];
+    $in = implode(',', array_fill(0, count($singers), '?'));
+    $st = $db->prepare("SELECT person, filename, tier, pos FROM karaoke_best WHERE person IN ($in)");
+    $st->execute($singers);
+    foreach ($st as $r) $best[$r['person'] . "\x1f" . $r['filename']] = [(int)($r['tier'] ?: 1), (int)$r['pos']];
+    $st = $db->prepare("SELECT person, filename, pitch FROM karaoke_pitches_singer WHERE person IN ($in)");
+    $st->execute($singers);
+    foreach ($st as $r) $pitch[$r['person'] . "\x1f" . $r['filename']] = (int)$r['pitch'];
+    return ['best' => $best, 'pitch' => $pitch];
 }
 
+/** A journal/file side: kind => key => [value|null, time]. Bad shapes are dropped. */
+function kar_sync_read(string $f): ?array {
+    if (!is_file($f)) return null;
+    $j = @json_decode((string)@file_get_contents($f), true);
+    if (!is_array($j)) return null;
+    $out = ['best' => [], 'pitch' => []];
+    foreach (['best', 'pitch'] as $k) {
+        foreach ((array)($j[$k] ?? []) as $key => $e) {
+            if (is_array($e) && count($e) === 2 && is_numeric($e[1])) $out[$k][(string)$key] = [$e[0], (int)$e[1]];
+        }
+    }
+    return $out;
+}
+
+function kar_sync_write(string $f, array $state, array $extra = []): bool {
+    $tmp = $f . '.tmp-' . getmypid();
+    $j = json_encode($extra + ['best' => $state['best'], 'pitch' => $state['pitch']], JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT);
+    if ($j === false || @file_put_contents($tmp, $j) === false) return false;
+    return @rename($tmp, $f);
+}
+
+/** Does entry a beat entry b? Newer wins; on a tie, present beats removed, then a fixed order. */
+function kar_sync_beats(array $a, array $b): bool {
+    if ($a[1] !== $b[1]) return $a[1] > $b[1];
+    if (($a[0] === null) !== ($b[0] === null)) return $a[0] !== null;
+    return strcmp(json_encode($a[0]), json_encode($b[0])) > 0;
+}
+
+function kar_sync_backup(): void {
+    $src = kar_data_dir() . '/karaoke.sqlite';
+    $dir = kar_data_dir() . '/backups';
+    if (!is_dir($dir)) @mkdir($dir, 0755, true);
+    @copy($src, $dir . '/before-sync-' . date('Y-m-d_His') . '.sqlite');
+    $old = glob($dir . '/before-sync-*.sqlite') ?: [];
+    sort($old);
+    while (count($old) > 30) @unlink(array_shift($old));
+}
+
+/** Kept for the callers in karaoke_api.php; the journal finds removals by itself. */
 function kar_sync_record_removal(PDO $db, string $kind, string $k1, string $k2 = ''): void {
-    try {
-        $db->prepare("INSERT INTO karaoke_removals (kind,k1,k2,at) VALUES (?,?,?,datetime('now','localtime'))
-                      ON CONFLICT(kind,k1,k2) DO UPDATE SET at=excluded.at")->execute([$kind, $k1, $k2]);
-    } catch (Throwable $e) { /* a failed note must never block the click */ }
+}
+
+/** The warning the page shows when the brake stopped a sync, or null. */
+function kar_sync_warning(): ?array {
+    if (!kar_sync_dir()) return null;
+    $w = @json_decode((string)@file_get_contents(kar_data_dir() . '/sync_warning.json'), true);
+    return is_array($w) ? $w : null;
 }
 
 /**
- * INERT SINCE 2026-09-20. Lists and keys never leave the machine they were set on —
- * see the rule at the top of this section. The old merging implementation is in git
- * history and in karaoke_backend.php.bak-2026-09-20-syncoff if it is ever needed as a
- * reference; it must not be called.
- *
- * Kept as a function, rather than deleted, because karaoke_api.php calls it from nine
- * places and a missing function would be a fatal error on a machine that updates the
- * backend without the API. Returning false is exactly what every caller already expects
- * when sharing is off.
+ * One sync pass. Throttled to once a minute unless $force (after an edit on this Mac).
+ * $decision: '' normally; 'allow' = apply the removals the brake held back; 'keep' = keep
+ * this Mac's entries and make them the newest, so they go back onto the other Macs.
+ * Returns true if anything was applied here.
  */
-function kar_sync(PDO $db, bool $force = false): bool {
-    return false;
+function kar_sync(PDO $db, bool $force = false, string $decision = ''): bool {
+    $dir = kar_sync_dir();
+    if (!$dir) return false;
+    $set = kar_sync_settings($dir);
+    if (!$set['singers']) return false;
+    $data = kar_data_dir();
+    $last = $data . '/sync_last';
+    if (!$force && $decision === '' && is_file($last) && time() - (int)@filemtime($last) < 60) return false;
+    $lk = @fopen($data . '/sync.lock', 'c');
+    if (!$lk || !flock($lk, LOCK_EX | LOCK_NB)) return false;   // another request is syncing
+    @touch($last);
+    try {
+        $now = time();
+        $me = kar_machine();
+        $local = kar_sync_local($db, $set['singers']);
+        $jfile = $data . '/sync_state.json';
+        $journal = kar_sync_read($jfile);
+        $first = $journal === null;
+        if ($first) $journal = kar_sync_read($dir . '/baseline.json') ?? ['best' => [], 'pitch' => []];
+
+        // 1. What changed on THIS Mac since the last pass.
+        foreach (['best', 'pitch'] as $k) {
+            $keys = array_unique(array_merge(array_keys($local[$k]), array_keys($journal[$k])));
+            foreach ($keys as $key) {
+                $person = explode("\x1f", $key, 2)[0];
+                if (!in_array($person, $set['singers'], true)) { unset($journal[$k][$key]); continue; }
+                $lv = $local[$k][$key] ?? null;
+                $jv = $journal[$k][$key][0] ?? null;
+                if ($lv === $jv) continue;
+                if ($lv === null && $first) continue;          // never had it here ≠ removed it
+                $journal[$k][$key] = [$lv, $now];
+            }
+        }
+        if ($decision === 'keep') {
+            // Re-stamp what the brake was about to remove, so this Mac's copy wins everywhere.
+            $w = kar_sync_warning();
+            foreach ((array)($w['keys'] ?? []) as $rk) {
+                [$k, $key] = array_pad(explode("\x1e", (string)$rk, 2), 2, '');
+                if (isset($local[$k][$key])) $journal[$k][$key] = [$local[$k][$key], $now];
+            }
+        }
+
+        // 2. Merge with every other Mac's file: newest change wins, entry by entry.
+        $merged = $journal; $from = [];
+        foreach (glob($dir . '/lists-*.json') ?: [] as $f) {
+            if (basename($f) === 'lists-' . $me . '.json') continue;
+            $o = kar_sync_read($f);
+            if (!$o) continue;
+            $who = substr(basename($f, '.json'), 6);
+            foreach (['best', 'pitch'] as $k) {
+                foreach ($o[$k] as $key => $e) {
+                    if (!in_array(explode("\x1f", $key, 2)[0], $set['singers'], true)) continue;
+                    if (!isset($merged[$k][$key]) || kar_sync_beats($e, $merged[$k][$key])) {
+                        $merged[$k][$key] = $e; $from[$k][$key] = $who;
+                    }
+                }
+            }
+        }
+
+        // 3. What would change here, and the brake.
+        $ops = ['best' => [], 'pitch' => []]; $removals = [];
+        foreach (['best', 'pitch'] as $k) {
+            foreach ($merged[$k] as $key => $e) {
+                $lv = $local[$k][$key] ?? null;
+                if ($e[0] === $lv) continue;
+                if ($k === 'best' && is_array($e[0]) && is_array($lv) && $e[0] == $lv) continue;
+                $ops[$k][$key] = $e[0];
+                if ($e[0] === null) $removals[$k . "\x1e" . $key] = $from[$k][$key] ?? '';
+            }
+        }
+        $wfile = $data . '/sync_warning.json';
+        if (count($removals) > $set['max_removals'] && $decision !== 'allow' && $decision !== 'keep') {
+            $songs = [];
+            foreach (array_keys($removals) as $rk) { [$k, $key] = explode("\x1e", $rk, 2); [$p, $f] = explode("\x1f", $key, 2); $songs[] = $p . ': ' . $f . ($k === 'pitch' ? ' (saved pitch)' : ''); }
+            @file_put_contents($wfile, json_encode(['at' => date('Y-m-d H:i'), 'count' => count($removals),
+                'from' => array_values(array_unique(array_filter($removals))), 'songs' => $songs,
+                'keys' => array_keys($removals)], JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT));
+            // Hold the removals back, but still share this Mac's own changes and take the rest.
+            foreach (array_keys($removals) as $rk) { [$k, $key] = explode("\x1e", $rk, 2); unset($ops[$k][$key]); $merged[$k][$key] = $journal[$k][$key] ?? [$local[$k][$key], 0]; }
+        } else {
+            @unlink($wfile);
+        }
+
+        // 4. Apply (after a backup), then remember the result.
+        $applied = false;
+        if ($ops['best'] || $ops['pitch']) {
+            kar_sync_backup();
+            $db->beginTransaction();
+            try {
+                $up = $db->prepare("INSERT INTO karaoke_best (person, filename, tier, pos) VALUES (?, ?, ?, ?)
+                                    ON CONFLICT(person, filename) DO UPDATE SET tier = excluded.tier, pos = excluded.pos");
+                $del = $db->prepare("DELETE FROM karaoke_best WHERE person = ? AND filename = ?");
+                foreach ($ops['best'] as $key => $v) {
+                    [$p, $f] = explode("\x1f", $key, 2);
+                    if ($v === null) $del->execute([$p, $f]);
+                    else $up->execute([$p, $f, (int)$v[0], (int)$v[1]]);
+                }
+                $pu = $db->prepare("INSERT INTO karaoke_pitches_singer (person, filename, pitch) VALUES (?, ?, ?)
+                                    ON CONFLICT(person, filename) DO UPDATE SET pitch = excluded.pitch,
+                                    updated_at = datetime('now','localtime')");
+                $pd = $db->prepare("DELETE FROM karaoke_pitches_singer WHERE person = ? AND filename = ?");
+                foreach ($ops['pitch'] as $key => $v) {
+                    [$p, $f] = explode("\x1f", $key, 2);
+                    if ($v === null) $pd->execute([$p, $f]);
+                    else $pu->execute([$p, $f, (int)$v]);
+                }
+                $db->commit();
+                $applied = true;
+            } catch (Throwable $e) {
+                $db->rollBack();
+                return false;                     // journal untouched: the next pass tries again
+            }
+        }
+        // Write only when something changed: Drive uploads every write, and the page polls
+        // all evening.
+        $own = $dir . '/lists-' . $me . '.json';
+        $same = !$first && !$applied && $merged == kar_sync_read($jfile) && $merged == kar_sync_read($own);
+        if (!$same) {
+            kar_sync_write($jfile, $merged);
+            kar_sync_write($own, $merged, ['machine' => $me, 'written_at' => date('c'), 'singers' => $set['singers']]);
+        }
+        return $applied;
+    } finally {
+        flock($lk, LOCK_UN);
+        fclose($lk);
+    }
 }
 
 // ---------------------------------------------------------------------------

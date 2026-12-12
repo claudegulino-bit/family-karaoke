@@ -296,6 +296,7 @@ try {
         if ($person === '' || mb_strlen($person) > 40 || strpbrk($person, '/\\') !== false) kj(['ok'=>false,'error'=>'bad person name']);
         if (!is_array($order) || count($order) > 5000) kj(['ok'=>false,'error'=>'bad order']);
         try { $final = kar_best_reorder($db, $person, $tier, $order); } catch (Throwable $e) { kj(['ok'=>false,'error'=>'not saved']); }
+        try { kar_sync($db, true); } catch (Throwable $e) { }
         kj(['ok'=>true, 'error'=>'', 'count'=>count($final)]);
     }
 
@@ -334,6 +335,17 @@ try {
             try { kar_sync($db, true); } catch (Throwable $e) { }
         }
         kj(['ok'=>true, 'error'=>'', 'removed'=>count($songs)]);
+    }
+
+    // The list-sharing brake held back a big removal: the owner decides on the bar at the top.
+    // 'allow' = take those songs off this Mac's lists too; 'keep' = keep them here and put
+    // them back on the other Macs. See kar_sync() in karaoke_backend.php.
+    case 'karaoke_sync_decide': {
+        $d = (string)($_POST['decision'] ?? '');
+        if ($d !== 'allow' && $d !== 'keep') kj(['ok'=>false,'error'=>'bad decision']);
+        if (!kar_sync_warning()) kj(['ok'=>true, 'error'=>'', 'applied'=>false]);
+        try { $ap = kar_sync($db, true, $d); } catch (Throwable $e) { kj(['ok'=>false,'error'=>'not saved']); }
+        kj(['ok'=>true, 'error'=>'', 'applied'=>$ap]);
     }
 
     // ------------------------------------------------------------- guest link

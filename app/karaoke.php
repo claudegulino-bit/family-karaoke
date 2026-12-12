@@ -903,6 +903,7 @@ if ($KAR_LOCAL) {
 <script src="/qrcode.min.js"></script>
 </head>
 <body>
+<?php /* casAI-only extras (the ← Projects button): a file that exists only on the casAI server and is never published. */ if (!$KAR_LOCAL && is_file(__DIR__ . '/karaoke_casai_extras.php')) include __DIR__ . '/karaoke_casai_extras.php'; ?>
 <div class="kar-wrap">
   <div id="kar-head" style="display:flex;align-items:baseline;gap:10px;margin-bottom:10px;flex-wrap:wrap">
     <div style="margin:0">
@@ -977,7 +978,31 @@ if ($KAR_LOCAL) {
   // each with the duplicate finding made at download time so the review list can still flag
   // it days later.
   [$_kjNew, $_kjDup] = $pdo ? kar_new_downloads($pdo, $_kjDb) : [[], []];
+  // List sharing between the owner's Macs: the brake held back a big removal (kar_sync()).
+  $_kjSyncW = $KAR_LOCAL ? kar_sync_warning() : null;
   ?>
+  <?php if ($_kjSyncW): $_swSongs = (array)($_kjSyncW['songs'] ?? []); $_swFrom = implode(', ', (array)($_kjSyncW['from'] ?? [])); ?>
+  <div id="kar-sync-warn" style="margin:0 0 12px;padding:12px 16px;border-radius:10px;background:rgba(245,158,11,.12);border:1px solid #F59E0B;color:#fde68a;font-size:14px;line-height:1.5">
+    <b>List sharing is paused.</b>
+    <?= $_swFrom !== '' ? 'Another Mac (' . h($_swFrom) . ')' : 'Another Mac' ?> removed <b><?= (int)($_kjSyncW['count'] ?? 0) ?> songs or saved pitches</b> from the shared lists.
+    That is more than usual, so nothing was removed here until you decide.
+    <details style="margin:6px 0"><summary style="cursor:pointer">Show the songs</summary>
+      <div style="max-height:180px;overflow:auto;font-size:12.5px;color:#e5e7eb;margin-top:4px"><?php foreach ($_swSongs as $_sw): ?><div><?= h($_sw) ?></div><?php endforeach; ?></div>
+    </details>
+    <button type="button" onclick="karSyncDecide('allow', this)" style="font-family:inherit;margin:4px 8px 0 0;background:#F59E0B;border:0;color:#1A1F2C;font-weight:800;font-size:13px;padding:7px 14px;border-radius:8px;cursor:pointer">Take them off here too</button>
+    <button type="button" onclick="karSyncDecide('keep', this)" style="font-family:inherit;margin:4px 0 0;background:transparent;border:1px solid #F59E0B;color:#fde68a;font-weight:700;font-size:13px;padding:7px 14px;border-radius:8px;cursor:pointer">Keep them, and put them back on the other Macs</button>
+  </div>
+  <script>
+    function karSyncDecide(d, btn){
+      btn.disabled = true;
+      var fd = new FormData(); fd.append('form_type', 'karaoke_sync_decide'); fd.append('decision', d);
+      fetch('/karaoke_api.php', {method:'POST', body: fd}).then(function(r){ return r.json(); }).then(function(j){
+        if (!j.ok) { btn.disabled = false; alert('Not saved: ' + (j.error || 'unknown error')); return; }
+        location.reload();
+      }).catch(function(){ btn.disabled = false; alert('Network error — nothing was changed.'); });
+    }
+  </script>
+  <?php endif; ?>
   <div id="karaoke-page">
     <?php if ($_kj === null): ?>
     <p style="color:#94a3b8;font-size:13px">The karaoke song list hasn't been published to the server yet — ask Claude to run <code>karaoke_sync.py</code> and it will appear here.</p>
@@ -1652,8 +1677,9 @@ if ($KAR_LOCAL) {
                             'p' => (stripos(implode(' ', $_cap), 'planned') !== false),
                             // "+songs" = this Mac reads the shared Google Drive folder. Only
                             // the owner's own machines do; everybody else keeps their own copy.
-                            // The songs folder is the ONLY thing shared — see the note on
-                            // kar_sync() in karaoke_backend.php. Lists and keys never travel.
+                            // The songs folder is shared; since 2026-12-11 the lists and pitches
+                            // of the singers named in "@ Karaoke Sync/sync_settings.json" are too
+                            // — see kar_sync() in karaoke_backend.php. Everyone else's stay per Mac.
                             'g' => $_shared];
               }
           }
