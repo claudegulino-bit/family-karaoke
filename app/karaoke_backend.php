@@ -2318,8 +2318,8 @@ function kar_installed_version(): string {
 // charge, and everybody also changes with it". Other singers stay per Mac.
 //
 // How it works (all of it below; nothing else in the program knows about it):
-//   * Switched on by ONE file in the shared Drive folder "@ Karaoke Sync" (a sibling of the
-//     songs folder): sync_settings.json = {"singers": [...], "max_removals": 5}. A Mac that
+//   * Switched on by ONE file in the shared Drive folder "@ Cantoria sync" INSIDE the songs
+//     folder (see kar_sync_dir() for why inside): sync_settings.json = {"singers": [...], "max_removals": 5}. A Mac that
 //     does not share that Drive folder (a friend's Mac with its own songs) never sees it,
 //     so it never syncs. No file → this whole section does nothing.
 //   * Each Mac keeps a journal (data/sync_state.json): for every list entry and every saved
@@ -2327,7 +2327,7 @@ function kar_installed_version(): string {
 //     found by comparing the database with the journal, so every way of editing a list
 //     (A/B/C letters, arrows, Save pitch, clear a list, delete a song) is covered without
 //     touching those code paths.
-//   * Each Mac writes ONLY its own file, "@ Karaoke Sync/lists-<this Mac>.json", and reads
+//   * Each Mac writes ONLY its own file, "@ Cantoria sync/lists-<this Mac>.json", and reads
 //     the others'. Per entry, the newest change wins. A removal is a dated note, so it wins
 //     only if it is newer than the add or move it would undo.
 //   * The brake: if a merge would remove more than max_removals entries at once (songs off a
@@ -2335,16 +2335,23 @@ function kar_installed_version(): string {
 //     nothing is applied; data/sync_warning.json is written and the page shows a bar with
 //     two choices (take them off here too / keep them and put them back everywhere).
 //   * Before anything is applied, the database is backed up to data/backups/ (last 30 kept).
-//   * First run on a Mac: "@ Karaoke Sync/baseline.json" (the lists every Mac was given on
+//   * First run on a Mac: "@ Cantoria sync/baseline.json" (the lists every Mac was given on
 //     2026-12-11) is the starting journal. Anything that differs from it counts as a change
 //     made here — EXCEPT a song missing here, which is NOT treated as a removal (a Mac that
 //     simply never had a song must not wipe it from the others).
 
-/** The shared folder, only if sharing is switched on. Never created by the program. */
+/** The shared folder, only if sharing is switched on. Never created by the program.
+ *  It lives INSIDE the songs folder ("@ Cantoria sync"): a Mac keeps its songs folder
+ *  "Available offline", so Google Drive downloads every new sync file there by itself. In a
+ *  folder that is not kept offline the Cantoria server cannot fetch a changed file (macOS
+ *  lets only some programs download from Drive) — that stalled the first rollout,
+ *  2026-12-11. The old sibling folder "@ Karaoke Sync" is still read if the new one is absent. */
 function kar_sync_dir(): ?string {
     if (!kar_is_local()) return null;
-    $d = dirname(kar_songs_dir()) . '/@ Karaoke Sync';
-    return is_file($d . '/sync_settings.json') ? $d : null;
+    foreach ([kar_songs_dir() . '/@ Cantoria sync', dirname(kar_songs_dir()) . '/@ Karaoke Sync'] as $d) {
+        if (is_file($d . '/sync_settings.json')) return $d;
+    }
+    return null;
 }
 
 function kar_sync_settings(string $dir): array {
@@ -2438,7 +2445,7 @@ function kar_sync(PDO $db, bool $force = false, string $decision = ''): bool {
     $dir = kar_sync_dir();
     if (!$dir) return false;
     $set = kar_sync_settings($dir);
-    if (!$set['singers']) return false;
+    if (empty($set['singers'])) return false;              // settings not readable yet, or nobody named
     $data = kar_data_dir();
     $last = $data . '/sync_last';
     if (!$force && $decision === '' && is_file($last) && time() - (int)@filemtime($last) < 60) return false;
@@ -2452,7 +2459,17 @@ function kar_sync(PDO $db, bool $force = false, string $decision = ''): bool {
         $jfile = $data . '/sync_state.json';
         $journal = kar_sync_read($jfile);
         $first = $journal === null;
-        if ($first) $journal = kar_sync_read($dir . '/baseline.json') ?? ['best' => [], 'pitch' => []];
+        if ($first) {
+            // ⚠ A first pass WITHOUT the baseline would stamp every entry on this Mac as brand new
+            // and override everyone's later changes (happened on 2026-12-11 when the baseline was
+            // still "online only" on a Mac). No readable baseline → do nothing this time.
+            if (is_file($dir . '/baseline.json')) {
+                $journal = kar_sync_read($dir . '/baseline.json');
+                if ($journal === null) return false;
+            } else {
+                $journal = ['best' => [], 'pitch' => []];
+            }
+        }
 
         // 1. What changed on THIS Mac since the last pass.
         foreach (['best', 'pitch'] as $k) {
@@ -2478,10 +2495,17 @@ function kar_sync(PDO $db, bool $force = false, string $decision = ''): bool {
 
         // 2. Merge with every other Mac's file: newest change wins, entry by entry.
         $merged = $journal; $from = [];
+        $others = [];
         foreach (glob($dir . '/lists-*.json') ?: [] as $f) {
             if (basename($f) === 'lists-' . $me . '.json') continue;
             $o = kar_sync_read($f);
-            if (!$o) continue;
+            // A file this Mac cannot read yet (still downloading, or "online only"): skip the
+            // whole pass rather than merge with part of the picture. The next pass tries again.
+            if ($o === null) { @file_put_contents($data . '/sync_unreadable', basename($f) . ' ' . date('c')); return false; }
+            $others[$f] = $o;
+        }
+        @unlink($data . '/sync_unreadable');
+        foreach ($others as $f => $o) {
             $who = substr(basename($f, '.json'), 6);
             foreach (['best', 'pitch'] as $k) {
                 foreach ($o[$k] as $key => $e) {
