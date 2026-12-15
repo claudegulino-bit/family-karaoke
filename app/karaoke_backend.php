@@ -394,8 +394,60 @@ function kar_catalog_has(?PDO $db, string $song): bool {
     return $song !== '' && in_array($song, kar_catalog($db), true);
 }
 
+/** The same name in one fixed form. An accented letter (è, à, é) can be stored two ways that
+ *  look identical; Google Drive on one Mac may hand out one form and on another Mac the other
+ *  (2026-12-14: 21 songs on the owner's list showed on the minis but would not play). Compare
+ *  names through this, never byte for byte. */
+function kar_nfc(string $s): string {
+    if (!class_exists('Normalizer')) return $s;
+    $n = Normalizer::normalize($s, Normalizer::FORM_C);
+    return is_string($n) ? $n : $s;
+}
+
+/** The library's own spelling of a song name, whichever accent form was asked for; null if
+ *  the song is not in this library. */
+function kar_real_name(string $song): ?string {
+    $lib = kar_songs_fresh();
+    if (in_array($song, $lib, true)) return $song;
+    $want = kar_nfc($song);
+    foreach ($lib as $f) { if (kar_nfc($f) === $want) return $f; }
+    return null;
+}
+
 function kar_known(string $song): bool {
-    return in_array($song, kar_songs_fresh(), true);
+    return kar_real_name($song) !== null;
+}
+
+/** Give every list entry and saved pitch the library's own spelling of its song, so Play and
+ *  the A/B/C letters find it. Only the accent FORM changes, never a visible letter. Standalone
+ *  only; skipped when the library looks empty (an offline folder must not look like "rename
+ *  everything"). Returns how many rows it changed. */
+function kar_fix_name_forms(PDO $db): int {
+    if (!kar_is_local()) return 0;
+    $lib = kar_songs();
+    if (count($lib) < 50) return 0;
+    $exact = array_flip($lib); $byNfc = [];
+    foreach ($lib as $f) $byNfc[kar_nfc($f)] = $f;
+    $n = 0;
+    foreach ([['karaoke_best', 'person'], ['karaoke_pitches_singer', 'person'], ['karaoke_pitches', null]] as [$t, $k]) {
+        try {
+            $rows = $db->query("SELECT " . ($k ? "$k, " : "") . "filename FROM $t")->fetchAll(PDO::FETCH_NUM);
+        } catch (Throwable $e) { continue; }
+        foreach ($rows as $r) {
+            $f = (string)end($r);
+            if (isset($exact[$f])) continue;
+            $real = $byNfc[kar_nfc($f)] ?? null;
+            if ($real === null || $real === $f) continue;
+            $who = $k ? [$r[0]] : [];
+            $w = $k ? "$k = ? AND filename = ?" : "filename = ?";
+            $has = $db->prepare("SELECT COUNT(*) FROM $t WHERE $w");
+            $has->execute(array_merge($who, [$real]));
+            if ((int)$has->fetchColumn() > 0) $db->prepare("DELETE FROM $t WHERE $w")->execute(array_merge($who, [$f]));
+            else $db->prepare("UPDATE $t SET filename = ? WHERE $w")->execute(array_merge([$real], $who, [$f]));
+            $n++;
+        }
+    }
+    return $n;
 }
 
 /** The same guard the server applies before ever touching a name. */
@@ -2379,10 +2431,10 @@ function kar_sync_local(PDO $db, array $singers): array {
     $in = implode(',', array_fill(0, count($singers), '?'));
     $st = $db->prepare("SELECT person, filename, tier, pos FROM karaoke_best WHERE person IN ($in)");
     $st->execute($singers);
-    foreach ($st as $r) $best[$r['person'] . "\x1f" . $r['filename']] = [(int)($r['tier'] ?: 1), (int)$r['pos']];
+    foreach ($st as $r) $best[$r['person'] . "\x1f" . kar_nfc($r['filename'])] = [(int)($r['tier'] ?: 1), (int)$r['pos']];
     $st = $db->prepare("SELECT person, filename, pitch FROM karaoke_pitches_singer WHERE person IN ($in)");
     $st->execute($singers);
-    foreach ($st as $r) $pitch[$r['person'] . "\x1f" . $r['filename']] = (int)$r['pitch'];
+    foreach ($st as $r) $pitch[$r['person'] . "\x1f" . kar_nfc($r['filename'])] = (int)$r['pitch'];
     return ['best' => $best, 'pitch' => $pitch];
 }
 
@@ -2394,7 +2446,13 @@ function kar_sync_read(string $f): ?array {
     $out = ['best' => [], 'pitch' => []];
     foreach (['best', 'pitch'] as $k) {
         foreach ((array)($j[$k] ?? []) as $key => $e) {
-            if (is_array($e) && count($e) === 2 && is_numeric($e[1])) $out[$k][(string)$key] = [$e[0], (int)$e[1]];
+            if (!is_array($e) || count($e) !== 2 || !is_numeric($e[1])) continue;
+            // Keys are compared in one accent form (kar_nfc); files written before 2026-12-14
+            // may hold either form, so fold them here and keep the newer of any pair.
+            $key = (string)$key; $parts = explode("\x1f", $key, 2);
+            if (count($parts) === 2) $key = $parts[0] . "\x1f" . kar_nfc($parts[1]);
+            $e = [$e[0], (int)$e[1]];
+            if (!isset($out[$k][$key]) || kar_sync_beats($e, $out[$k][$key])) $out[$k][$key] = $e;
         }
     }
     return $out;
@@ -2453,6 +2511,7 @@ function kar_sync(PDO $db, bool $force = false, string $decision = ''): bool {
     if (!$lk || !flock($lk, LOCK_EX | LOCK_NB)) return false;   // another request is syncing
     @touch($last);
     try {
+        kar_fix_name_forms($db);
         $now = time();
         $me = kar_machine();
         $local = kar_sync_local($db, $set['singers']);
@@ -2547,11 +2606,20 @@ function kar_sync(PDO $db, bool $force = false, string $decision = ''): bool {
             kar_sync_backup();
             $db->beginTransaction();
             try {
+                // Keys are in one accent form; the database holds this library's own spelling.
+                $byNfc = []; foreach (kar_songs() as $lf) $byNfc[kar_nfc($lf)] = $lf;
+                $realF = function (string $p, string $f, string $table) use ($db, $byNfc) {
+                    $st = $db->prepare("SELECT filename FROM $table WHERE person = ?");
+                    $st->execute([$p]);
+                    foreach ($st->fetchAll(PDO::FETCH_COLUMN) as $have) { if (kar_nfc($have) === $f) return $have; }
+                    return $byNfc[$f] ?? $f;
+                };
                 $up = $db->prepare("INSERT INTO karaoke_best (person, filename, tier, pos) VALUES (?, ?, ?, ?)
                                     ON CONFLICT(person, filename) DO UPDATE SET tier = excluded.tier, pos = excluded.pos");
                 $del = $db->prepare("DELETE FROM karaoke_best WHERE person = ? AND filename = ?");
                 foreach ($ops['best'] as $key => $v) {
                     [$p, $f] = explode("\x1f", $key, 2);
+                    $f = $realF($p, $f, 'karaoke_best');
                     if ($v === null) $del->execute([$p, $f]);
                     else $up->execute([$p, $f, (int)$v[0], (int)$v[1]]);
                 }
@@ -2561,6 +2629,7 @@ function kar_sync(PDO $db, bool $force = false, string $decision = ''): bool {
                 $pd = $db->prepare("DELETE FROM karaoke_pitches_singer WHERE person = ? AND filename = ?");
                 foreach ($ops['pitch'] as $key => $v) {
                     [$p, $f] = explode("\x1f", $key, 2);
+                    $f = $realF($p, $f, 'karaoke_pitches_singer');
                     if ($v === null) $pd->execute([$p, $f]);
                     else $pu->execute([$p, $f, (int)$v]);
                 }

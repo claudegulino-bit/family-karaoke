@@ -61,7 +61,7 @@ try {
     // ---------------------------------------------------------------- playing
     case 'karaoke_play': {
         $song = trim((string)($_POST['song'] ?? ''));
-        if (!kar_ok_name($song) || !kar_known($song)) kj(['ok'=>false,'error'=>'unknown song']);
+        if (!kar_ok_name($song) || ($song = (kar_real_name($song) ?? '')) === '') kj(['ok'=>false,'error'=>'unknown song']);
         $pitch = kar_effective_pitch($db, $song);
         $once = trim((string)($_POST['pitch_once'] ?? ''));
         if ($once !== '' && preg_match('/^[+-]?\d{1,2}$/', $once) && (int)$once >= -12 && (int)$once <= 12) {
@@ -225,7 +225,7 @@ try {
         if ($person !== '' && (mb_strlen($person) > 40 || strpbrk($person, '/\\') !== false)) {
             kj(['ok'=>false,'error'=>'bad person name']);
         }
-        if (!kar_ok_name($song) || !kar_known($song)) kj(['ok'=>false,'error'=>'unknown song']);
+        if (!kar_ok_name($song) || ($song = (kar_real_name($song) ?? '')) === '') kj(['ok'=>false,'error'=>'unknown song']);
         // The baseline this value is being compared against: this singer's personal save is
         // only "an override" if it differs from what they'd see anyway — the shared pitch if
         // one is set, else 0. The filename's own number is never consulted (the owner,
@@ -273,7 +273,7 @@ try {
         // page mid-update, so it still does something sane rather than erroring outright.
         $tier = isset($_POST['tier']) ? max(0, min(3, (int)$_POST['tier'])) : ((string)($_POST['want'] ?? '') === '1' ? 1 : 0);
         if ($person === '' || mb_strlen($person) > 40 || strpbrk($person, '/\\') !== false) kj(['ok'=>false,'error'=>'bad person name']);
-        if (!kar_ok_name($song) || !kar_known($song)) kj(['ok'=>false,'error'=>'unknown song']);
+        if (!kar_ok_name($song) || ($song = (kar_real_name($song) ?? '')) === '') kj(['ok'=>false,'error'=>'unknown song']);
         if ($tier > 0) {
             // A song moving to ANOTHER list goes to the bottom of it; staying on the same list keeps its place.
             $db->prepare('INSERT INTO karaoke_best (person, filename, tier) VALUES (?,?,?)
@@ -412,7 +412,7 @@ try {
                 $pitch  = (int)($_POST['pitch'] ?? 0);
                 if ($singer === '' || mb_strlen($singer) > 40 || strpbrk($singer, '/\\') !== false) throw new Exception('bad singer name');
                 if ($pitch < -12 || $pitch > 12) $pitch = 0;
-                if (!kar_ok_name($song) || !kar_known($song)) throw new Exception('unknown song');
+                if (!kar_ok_name($song) || ($song = (kar_real_name($song) ?? '')) === '') throw new Exception('unknown song');
                 kar_q_before_add($db);   // a quiet gap of 3 h (or the first request ever) starts a new party
                 $pos = (int)$db->query('SELECT COALESCE(MAX(position),0) FROM karaoke_sing_queue')->fetchColumn() + 1;
                 $db->prepare("INSERT INTO karaoke_sing_queue (singer, filename, pitch, status, position)
@@ -475,7 +475,7 @@ try {
     case 'karaoke_rename': {
         $song = trim((string)($_POST['song'] ?? ''));
         $stem = trim((string)($_POST['new_stem'] ?? ''));
-        if (!kar_ok_name($song) || !kar_known($song)) kj(['ok'=>false,'error'=>'unknown song']);
+        if (!kar_ok_name($song) || ($song = (kar_real_name($song) ?? '')) === '') kj(['ok'=>false,'error'=>'unknown song']);
         $ext = strtolower(pathinfo($song, PATHINFO_EXTENSION));
         if ($stem === '' || strlen($stem) > 230 || preg_match('#[/\\\\:]#', $stem) || $stem[0] === '.'
             || preg_match('/[\x00-\x1F]/', $stem)) {
@@ -516,7 +516,7 @@ try {
 
     case 'karaoke_delete': {
         $song = trim((string)($_POST['song'] ?? ''));
-        if (!kar_ok_name($song) || !kar_known($song)) kj(['ok'=>false,'error'=>'unknown song']);
+        if (!kar_ok_name($song) || ($song = (kar_real_name($song) ?? '')) === '') kj(['ok'=>false,'error'=>'unknown song']);
         $dir  = kar_songs_dir();
         $dest = kar_deleted_dir();
         if (!is_dir($dest)) @mkdir($dest, 0755, true);
