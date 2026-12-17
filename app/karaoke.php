@@ -2518,8 +2518,8 @@ if ($KAR_LOCAL) {
         var ix = -1;
         for (var q = 0; q < a.length; q++) { if (a[q][0] === song) { ix = q; break; } }
         if (nextTier > 0) {
-          if (ix === -1) a.push([song, nextTier]);
-          else if (a[ix][1] !== nextTier) { a.splice(ix, 1); a.push([song, nextTier]); }   // another list: the bottom of it, as the server does
+          if (ix === -1) a.unshift([song, nextTier]);
+          else if (a[ix][1] !== nextTier) { a.splice(ix, 1); a.unshift([song, nextTier]); }   // new on a list or moved to another: the TOP of it, as the server does (2026-12-17)
         } else if (ix !== -1) {
           a.splice(ix, 1);
         }
@@ -3127,7 +3127,7 @@ if ($KAR_LOCAL) {
         if (!d2.ok) throw new Error(d2.error || 'could not put it on the A list');
         var a = KAR_BEST_BY[who] || (KAR_BEST_BY[who] = []), ix = -1, was = 0;
         for (var q = 0; q < a.length; q++) { if (a[q][0] === song) { ix = q; was = a[q][1]; break; } }
-        if (ix === -1) a.push([song, 1]); else a[ix][1] = 1;
+        if (ix === -1) a.unshift([song, 1]); else if (was !== 1) { a.splice(ix, 1); a.unshift([song, 1]); }   // top of A, as the server does (2026-12-17)
         try { karBestCounts(); } catch (e) {}
         b.disabled = false; b.textContent = oldLbl;
         karToast('Saved ' + (p > 0 ? '+' : '') + p + ' for ' + who + ' · on the A list' + (was === 1 ? ' (already there)' : (was ? ' (moved from ' + (was === 2 ? 'B' : 'C') + ')' : ' (added)')), true);

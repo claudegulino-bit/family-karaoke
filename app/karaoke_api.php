@@ -275,9 +275,12 @@ try {
         if ($person === '' || mb_strlen($person) > 40 || strpbrk($person, '/\\') !== false) kj(['ok'=>false,'error'=>'bad person name']);
         if (!kar_ok_name($song) || ($song = (kar_real_name($song) ?? '')) === '') kj(['ok'=>false,'error'=>'unknown song']);
         if ($tier > 0) {
-            // A song moving to ANOTHER list goes to the bottom of it; staying on the same list keeps its place.
-            $db->prepare('INSERT INTO karaoke_best (person, filename, tier) VALUES (?,?,?)
-                          ON CONFLICT(person, filename) DO UPDATE SET pos = CASE WHEN tier <> excluded.tier THEN 999999 ELSE pos END, tier = excluded.tier')->execute([$person, $song, $tier]);
+            // A song newly put on a list (or moved to ANOTHER list) goes to the TOP of it (the owner, 2026-12-17); staying on the same list keeps its place.
+            $top = $db->prepare('SELECT COALESCE(MIN(pos), 1) - 1 FROM karaoke_best WHERE person = ? AND tier = ? AND pos < 999999');
+            $top->execute([$person, $tier]);
+            $topPos = (int)$top->fetchColumn();
+            $db->prepare('INSERT INTO karaoke_best (person, filename, tier, pos) VALUES (?,?,?,?)
+                          ON CONFLICT(person, filename) DO UPDATE SET pos = CASE WHEN tier <> excluded.tier THEN excluded.pos ELSE pos END, tier = excluded.tier')->execute([$person, $song, $tier, $topPos]);
             // An add cancels an older removal, or the other Mac would keep taking it away.
             $db->prepare('DELETE FROM karaoke_removals WHERE kind=? AND k1=? AND k2=?')->execute(['best', $person, $song]);
         } else {
