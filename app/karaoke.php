@@ -2060,7 +2060,7 @@ if ($KAR_LOCAL) {
       <span id="kar-h-add" style="flex:0 0 auto;width:58px;text-align:center" title="Adds the song to the singing queue, for the singer picked in the dropdown, at the pitch shown">Queue</span>
       <span id="kar-h-qmidi" style="flex:0 0 auto;width:58px;text-align:center" title="Plays the song in QMidi, at the pitch shown in the Pitch box">Play<br>QMidi</span>
       <span id="kar-h-casai" onclick="karPlayAllClick()" style="flex:0 0 auto;width:58px;text-align:center" title="Plays the song with casAI's own player, at the pitch shown in the Pitch box. Press Q on the Mac keyboard to close its window">Play<br>casAI</span>
-      <span id="kar-h-seq" style="flex:0 0 auto;width:100px;text-align:center" title="Just a count of the list you are looking at — the top song is always 1. Sort it differently, search it, or switch to a Singer list and it counts again from 1.">Seq<br>Number</span>
+      <span id="kar-h-seq" onclick="karSeqRestore()" style="flex:0 0 auto;width:100px;text-align:center;cursor:pointer;user-select:none" title="On a singer&#39;s list (A, B or C) this is YOUR order — the place you gave each song. Sort by name and the numbers stay with their songs. Click this heading to put the list back in your order. Everywhere else it is just a count, starting at 1.">Seq<br>Number</span>
       <span id="kar-h-song" onclick="karSortToggle()" style="flex:0 0 auto;width:460px;cursor:pointer;user-select:none" title="Click a song&#39;s name to rename it (or delete the file, with 🗑 in the same box). Click THIS heading to sort — A→Z, then Z→A, then back to the normal order">Song Filename</span>
       <span id="kar-h-dup" style="flex:0 0 auto;width:300px;display:none" title="Songs already in your library that this one looked like when it came down. Play both, keep the better one, remove the other with ✕">Duplicate</span>
       <span id="kar-h-chk" style="flex:0 0 auto;width:96px;display:none" title="Once you have checked a song, take it off this list. It stays in the song database — nothing is deleted.">Checked</span>
@@ -2704,6 +2704,8 @@ if ($KAR_LOCAL) {
       return '<span style="flex:0 0 auto;width:300px;font-size:10.5px;line-height:1.35;color:#94a3b8" title="' + karEsc(d) + '">'
         + '<b style="color:#D2AD6C;font-size:11px">⚠ You may already have this</b><br>' + karEsc(d) + '</span>';
     }
+    // Back to the singer's own order after sorting by name (the owner, 2026-12-17).
+    function karSeqRestore(){ if (karSort !== '') { karClearSearch(false); karSort = ''; karRender(); } }
     function karSortToggle(){
       karClearSearch(false);
       karSort = (karSort === '') ? 'az' : (karSort === 'az') ? 'za' : '';
@@ -2780,6 +2782,12 @@ if ($KAR_LOCAL) {
       if (canOrder) (KAR_BEST_BY[karWho] || []).forEach(function(pr){ if (pr[1] === karTierShow) tierN++; });
       var out = [];
       var rowNo = 0;      // a plain count of what is on screen — the top row is always 1
+      // One list on screen, sorted by name: each song keeps the number from HIS order (2026-12-17), so the sequence is never lost.
+      var savedNo = null;
+      if (karView === 'best' && !!karWho && !!karTierShow && !q && karSort !== '') {
+        savedNo = {};
+        karTierNames(karWho, karTierShow).forEach(function(nm, ix){ savedNo[nm] = ix + 1; });
+      }
       for (var k = 0; k < order.length; k++) {
         var i = order[k];
         var full = src[i];
@@ -2856,9 +2864,9 @@ if ($KAR_LOCAL) {
           // sort, search or switch list and it starts at 1 again. It is a way to say "play 129"
           // out loud, not an identity: it deliberately has no tie to the song or the database.
           + '<span class="kar-seq" style="flex:0 0 auto;display:inline-flex;align-items:center;gap:4px">' + upB
-          + '<span class="kar-num" style="flex:0 0 auto;width:40px;text-align:center;font-size:14px;font-weight:400;white-space:nowrap;'
+          + '<span class="kar-num"' + (canOrder ? ' data-ord="1" data-i="' + i + '" title="Click the number, type the place you want, press Enter: the song jumps straight there."' : '') + ' style="flex:0 0 auto;width:40px;text-align:center;font-size:14px;font-weight:400;white-space:nowrap;' + (canOrder ? 'cursor:text;' : '')
           + 'font-variant-numeric:tabular-nums;color:' + ((pendHere || playing) ? '#D2AD6C' : '#e2e8f0') + '">'
-          + (pendHere ? karPend.to : rowNo) + '</span>' + dnB + '</span>'
+          + (pendHere ? karPend.to : (savedNo && savedNo[full] ? savedNo[full] : rowNo)) + '</span>' + dnB + '</span>'
           // 460px fits 9 of every 10 real filenames on one line (measured: half are ≤45
           // characters, 90% ≤66); the long ones wrap to a second line rather than pushing
           // the Duplicate column out to the far right where it read as stranded.
@@ -3377,6 +3385,35 @@ if ($KAR_LOCAL) {
     document.getElementById('kar-list').addEventListener('click', function(ev){
       var src = KAR_DATA[karRenderedView] || [];
       // ▲ ▼ ⤒ : move a song within the list on screen (his own order).
+      // Click the NUMBER, type where the song should go, Enter (the owner, 2026-12-17): it jumps straight to that place.
+      var numB = ev.target.closest ? ev.target.closest('.kar-num[data-ord]') : null;
+      if (numB) {
+        if (numB.querySelector('input')) return;
+        var songN = src[parseInt(numB.getAttribute('data-i'), 10)], tierN2 = karTierShow;
+        if (!songN || !tierN2 || !karWho) return;
+        if (karPend) karFlushPending();
+        var namesN = karTierNames(karWho, tierN2), curN = namesN.indexOf(songN) + 1;
+        if (curN < 1) return;
+        var inp = document.createElement('input');
+        inp.type = 'text'; inp.inputMode = 'numeric'; inp.value = String(curN);
+        inp.setAttribute('aria-label', 'New place in the list, 1 to ' + namesN.length);
+        inp.style.cssText = 'width:44px;box-sizing:border-box;text-align:center;font:inherit;font-size:14px;padding:1px 2px;background:#0f172a;color:#D2AD6C;border:1px solid #D2AD6C;border-radius:4px';
+        numB.textContent = ''; numB.appendChild(inp);
+        var doneN = false;
+        var finishN = function(commit){
+          if (doneN) return; doneN = true;
+          var want = parseInt(inp.value, 10);
+          if (commit && isFinite(want) && want >= 1) {
+            want = Math.min(want, namesN.length);
+            if (want !== curN) { karApplyMove(karWho, tierN2, songN, want - 1, false); return; }
+          }
+          var lN = document.getElementById('kar-list'), stN = lN ? lN.scrollTop : 0; karRender(); if (lN) lN.scrollTop = stN;
+        };
+        inp.addEventListener('keydown', function(e){ if (e.key === 'Enter') { e.preventDefault(); finishN(true); } else if (e.key === 'Escape') { e.preventDefault(); finishN(false); } });
+        inp.addEventListener('blur', function(){ finishN(false); });
+        inp.focus(); inp.select();
+        return;
+      }
       var mvB = ev.target.closest ? ev.target.closest('.kar-mv') : null;
       if (mvB) { if (!mvB.disabled) karMoveSong(src[parseInt(mvB.getAttribute('data-i'), 10)], mvB.getAttribute('data-dir')); return; }
       // ✓ Checked: this song leaves the 🆕 New review bench. Nothing is deleted — the file,
