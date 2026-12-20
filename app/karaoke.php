@@ -2059,7 +2059,7 @@ if ($KAR_LOCAL) {
       <span class="kar-sect kar-sect-b">
       <span id="kar-h-add" style="flex:0 0 auto;width:58px;text-align:center" title="Adds the song to the singing queue, for the singer picked in the dropdown, at the pitch shown">Queue</span>
       <span id="kar-h-qmidi" style="flex:0 0 auto;width:58px;text-align:center" title="Plays the song in QMidi, at the pitch shown in the Pitch box">Play<br>QMidi</span>
-      <span id="kar-h-casai" onclick="karPlayAllClick()" style="flex:0 0 auto;width:58px;text-align:center" title="Plays the song with casAI's own player, at the pitch shown in the Pitch box. Press Q on the Mac keyboard to close its window">Play<br>casAI</span>
+      <span id="kar-h-casai" onclick="karPlayAllClick()" style="flex:0 0 auto;width:58px;text-align:center" title="Plays the song with casAI's own player, at the pitch shown in the Pitch box. Press Q on the Mac keyboard to close its window">Play<br>all</span>
       <span id="kar-h-seq" onclick="karSeqRestore()" style="flex:0 0 auto;width:100px;text-align:center;cursor:pointer;user-select:none" title="On a singer&#39;s list (A, B or C) this is YOUR order — the place you gave each song. Sort by name and the numbers stay with their songs. Click this heading to put the list back in your order. Everywhere else it is just a count, starting at 1.">Seq<br>Number</span>
       <span id="kar-h-song" onclick="karSortToggle()" style="flex:0 0 auto;width:460px;cursor:pointer;user-select:none" title="Click a song&#39;s name to rename it (or delete the file, with 🗑 in the same box). Click THIS heading to sort — A→Z, then Z→A, then back to the normal order">Song Filename</span>
       <span id="kar-h-dup" style="flex:0 0 auto;width:300px;display:none" title="Songs already in your library that this one looked like when it came down. Play both, keep the better one, remove the other with ✕">Duplicate</span>
@@ -2359,14 +2359,24 @@ if ($KAR_LOCAL) {
     // reached its end (held on the last frame), it waits a moment and starts the next. Works the same on casAI and on a Mac's own Cantoria.
     // Closing the player window, pressing Stop list, or playing a song by hand ends the run - it never fights him.
     var karRun = null;       // {who, tier, label, songs[], idx, advancing}
-    function karRunEligible(){ return karView === 'best' && !!karWho && !!karTierShow && !(document.getElementById('kar-search').value || ''); }
+    var karShown = [];       // the song files on screen right now, in the order shown (set by karRender)
+    // the owner, 2026-12-20: the Play heading plays EVERY song on screen - any list that is open, a search result, a singer's list.
+    function karRunEligible(){ return karShown.length > 0; }
+    function karRunWhat(){
+      var q = (document.getElementById('kar-search').value || '').trim();
+      if (q) return 'search \u201C' + q + '\u201D';
+      if (karView === 'best' && karWho && karTierShow) return karWho + '\u2019s list ' + ({1:'A',2:'B',3:'C'})[karTierShow];
+      if (karView === 'best' && karWho) return karWho + '\u2019s songs';
+      if (karView === 'new') return 'New Songs';
+      return 'Song Database';
+    }
     function karRunBarPaint(){
       var bar = document.getElementById('kar-runbar'); if (!bar) return;
       if (!karRun) { bar.style.display = 'none'; bar.innerHTML = ''; return; }
       bar.style.display = 'flex';
-      bar.innerHTML = '<span>\u25B6 Playing <b>' + karEsc(karRun.who) + '\u2019s list ' + karRun.label + '</b> \u2014 song <b>' + (karRun.idx + 1) + '</b> of ' + karRun.songs.length + '</span>'
+      bar.innerHTML = '<span>\u25B6 Playing <b>' + karEsc(karRun.label) + '</b> \u2014 sound comes out of <b style="color:#fff;background:#b45309;padding:1px 8px;border-radius:6px">' + karEsc(karRun.mac || 'the Laptop') + '</b> \u2014 song <b>' + (karRun.idx + 1) + '</b> of ' + karRun.songs.length + '</span>'
         + '<button type="button" onclick="karRunNext()" style="font-family:inherit;cursor:pointer;font-size:12.5px;font-weight:700;padding:4px 12px;border-radius:999px;background:none;border:1px solid #D2AD6C;color:#D2AD6C">Next song \u23ED</button>'
-        + '<button type="button" onclick="karRunStop(\'The list has stopped. The song that is playing will finish.\')" style="font-family:inherit;cursor:pointer;font-size:12.5px;font-weight:700;padding:4px 12px;border-radius:999px;background:none;border:1px solid #64748b;color:#cbd5e1">Stop list</button>';
+        + '<button type="button" onclick="karRunStopBtn()" style="font-family:inherit;cursor:pointer;font-size:12.5px;font-weight:700;padding:4px 12px;border-radius:999px;background:none;border:1px solid #64748b;color:#cbd5e1">Stop list</button>';
     }
     function karRunHeaderPaint(){
       var hp = document.getElementById('kar-h-casai'); if (!hp) return;
@@ -2375,24 +2385,24 @@ if ($KAR_LOCAL) {
       hp.style.cursor = ok ? 'pointer' : '';
       hp.style.color = ok ? '#D2AD6C' : '';
       hp.style.textDecoration = ok ? 'underline' : '';
-      hp.title = ok ? (karRun ? 'A whole list is playing. Use Stop list above the songs to end it.' : 'Click to play EVERY song on this list, one after another, in your order.') : hp.getAttribute('data-t0');
+      hp.title = ok ? (karRun ? 'Playing the songs on the screen. Click to start again, or use Stop list above the songs.' : 'Click to play EVERY song shown on the screen, one after another, in the order shown.') : hp.getAttribute('data-t0');
     }
     function karPlayAllClick(){
-      if (karRun) { karToast('A whole list is already playing. Use Stop list to end it.', true); return; }
-      if (!karRunEligible()) { karToast('To play a whole list: choose a singer, then Show: A, B or C (with nothing typed in the search box).', false); return; }
-      var songs = (KAR_BEST_BY[karWho] || []).filter(function(pr){ return pr[1] === karTierShow; }).map(function(pr){ return pr[0]; });
-      if (!songs.length) { karToast('That list is empty.', false); return; }
+      if (karRun) karRun = null;          // pressing Play all again starts over with what is on screen now (never blocks)
+      if (!karRunEligible()) { karToast('There are no songs on the screen to play.', false); return; }
       if (karPend) karFlushPending();
-      karRun = { who: karWho, tier: karTierShow, label: ({1:'A',2:'B',3:'C'})[karTierShow], songs: songs, idx: 0, advancing: false };
+      var songs = karShown.slice();       // frozen now: typing in the search box later does not change this run
+      karRun = { who: karWho, tier: karTierShow, label: karRunWhat(), neutral: karPitchNeutral(), mac: karMac(), songs: songs, idx: 0, advancing: false };
+      karToast('Playing on ' + (karRun.mac || 'the Laptop') + ' \u2014 the Mac that runs casAI\u2019s player. Sound comes out of that Mac, not this one, unless this is that Mac.', false);
       karRunPlay(0);
     }
     function karRunPlay(i){
       var r = karRun; if (!r) return;
-      if (i >= r.songs.length) { karRunStop('End of list ' + r.label + ' \u2014 that was the last song.'); return; }
+      if (i >= r.songs.length) { karRunStop('End of ' + r.label + ' \u2014 that was the last song.'); return; }
       r.idx = i; r.advancing = true; karRunBarPaint();
       var song = r.songs[i];
       var pb = (KAR_PITCH_BY[r.who] || {})[song];
-      var pitch = (typeof pb === 'number') ? pb : (typeof KAR_PITCH[song] === 'number' ? KAR_PITCH[song] : 0);
+      var pitch = r.neutral ? 0 : ((typeof pb === 'number') ? pb : (typeof KAR_PITCH[song] === 'number' ? KAR_PITCH[song] : 0));
       var fd = new FormData();
       fd.append('form_type', 'karaoke_play'); fd.append('mac', karMac());
       fd.append('song', song); fd.append('pitch_once', String(pitch)); fd.append('player', 'mpv');
@@ -2407,6 +2417,7 @@ if ($KAR_LOCAL) {
         try { var pr = l && l.querySelector('.kar-row-playing'); if (pr && pr.scrollIntoView) pr.scrollIntoView({block: 'nearest'}); } catch (e) { }
       }).catch(function(){ if (karRun === r) { karRunStop(); alert('Network error \u2014 the list stopped.'); } });
     }
+    function karRunStopBtn(){ karRunStop('The list has stopped. The song playing on ' + ((karRun && karRun.mac) || 'the player Mac') + ' will finish.'); }
     function karRunNext(){ if (karRun && !karRun.advancing) karRunPlay(karRun.idx + 1); }
     function karRunStop(msg){
       var had = !!karRun; karRun = null;
@@ -2781,6 +2792,7 @@ if ($KAR_LOCAL) {
       var tierN = 0;
       if (canOrder) (KAR_BEST_BY[karWho] || []).forEach(function(pr){ if (pr[1] === karTierShow) tierN++; });
       var out = [];
+      karShown = [];
       var rowNo = 0;      // a plain count of what is on screen — the top row is always 1
       // One list on screen, sorted by name: each song keeps the number from HIS order (2026-12-17), so the sequence is never lost.
       var savedNo = null;
@@ -2803,6 +2815,7 @@ if ($KAR_LOCAL) {
           if ((KAR_BEST_SET[nameF] || 0) !== karTierShow) continue;
         }
         rowNo++;
+        karShown.push(full);
         // His own order (2026-10-10): with ONE list on screen, no search and no name-sorting, every row carries move arrows.
         var pendHere = !!(karPend && karPend.song === full && karPend.who === karWho && karPend.tier === karTierShow);
         var atNo = pendHere ? karPend.to : rowNo;
@@ -2913,6 +2926,7 @@ if ($KAR_LOCAL) {
                + '✓ All checked — clear this list</button>'
              : '');
       }
+      try { karRunHeaderPaint(); } catch (e) { }
       listEl.innerHTML = out.length ? (out.join('') + karSimpleYtFoot(q))
         : (karView === 'best' && !src.length
            ? '<p style="color:#94a3b8;font-size:13px">' + karEsc(karWho) + '’s list is empty — open 🗂 Song Database and click the ☆ on their songs to build it.</p>'
@@ -3768,7 +3782,7 @@ if ($KAR_LOCAL) {
       var h = document.getElementById('kar-h-qmidi');
       if (h) h.style.display = karShowQmidi ? '' : 'none';
       var hc = document.getElementById('kar-h-casai');
-      if (hc) hc.innerHTML = karShowQmidi ? 'Play<br>casAI' : 'Play';
+      if (hc) hc.innerHTML = 'Play<br>all';
       var cb = document.getElementById('kar-qmidi-cb');
       if (cb) cb.checked = karShowQmidi;
       // The Up Next player picker only means anything while BOTH players are on screen
