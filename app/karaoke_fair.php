@@ -165,7 +165,7 @@ function kar_q_book_live(PDO $db, $n): void {
         $ins = $db->prepare("INSERT INTO karaoke_sing_queue (singer, filename, pitch, status, position, created_at) VALUES (?,?,?,?,?,?)");
         $pos = 0;
         foreach ($take['rows'] as $r) {
-            if ($r['status'] === 'Done' && !$sameParty) continue;
+            if ($r['status'] === 'Done' && !$sameParty) $r['status'] = 'Waiting';   // a new party: the sung songs are back
             $ins->execute([$r['singer'], $r['filename'], (int)$r['pitch'], $r['status'], ++$pos, $r['status'] === 'Waiting' ? $now : ($r['created_at'] ?? $now)]);
         }
         kar_q_setting_set($db, 'party_start', (string)($sameParty ? $take['party'] : time()));
@@ -206,7 +206,19 @@ function kar_q_before_add(PDO $db): void {
     if ($last === 0 || time() - $last >= KAR_PARTY_GAP) kar_q_setting_set($db, 'party_start', (string)time());
     else kar_q_party_start($db);
 }
-function kar_q_party_new(PDO $db): void { kar_q_setting_set($db, 'party_start', (string)time()); }
+/** New party KEEPS the songs (the owner, 2026-12-23: a queue prepared for one party is used again at the next). Everything already
+ *  sung goes back to waiting, in its old place; the same singer and song is kept once; everyone's count starts from zero. */
+function kar_q_party_new(PDO $db): void {
+    $seen = [];
+    foreach ($db->query("SELECT id, singer, filename FROM karaoke_sing_queue ORDER BY (status='Singing') DESC, (status='Waiting') DESC, position ASC, id ASC")->fetchAll(PDO::FETCH_ASSOC) as $r) {
+        $k = mb_strtolower($r['singer'] . '|' . $r['filename']);
+        if (isset($seen[$k])) $db->prepare("DELETE FROM karaoke_sing_queue WHERE id = ?")->execute([$r['id']]);
+        else $seen[$k] = 1;
+    }
+    $now = $db->getAttribute(PDO::ATTR_DRIVER_NAME) === 'sqlite' ? "datetime('now','localtime')" : 'NOW()';
+    $db->exec("UPDATE karaoke_sing_queue SET status='Waiting', created_at=$now WHERE status <> 'Singing'");
+    kar_q_setting_set($db, 'party_start', (string)time());
+}
 /** For the queue panel. */
 function kar_q_party_info(PDO $db): array {
     $s = kar_q_party_start($db); $last = kar_q_last_activity($db);

@@ -1637,8 +1637,8 @@ if ($KAR_LOCAL) {
         <div><b style="color:#D2AD6C">Intro: Full / Short / Off</b> — click to change. <b>Full</b> is the whole introduction. <b>Short</b> says only the singer and the song, with no applause after. <b>Off</b> starts the song with no announcement.</div>
         <div><b style="color:#D2AD6C">Overriding the schedule</b> — <b>↑ ↓</b> move a person up or down, and the <span style="display:inline-block;border:1px solid #7f1d1d;color:#f87171;font-weight:800;border-radius:5px;padding:0 7px;line-height:1.6">✕</span> beside a name removes that entry. <b>Clear the queue</b> removes every entry and keeps tonight's counts.</div>
         <div><b style="color:#D2AD6C">More than one queue</b> — the arrows <b style="color:#D2AD6C">‹ ›</b> at the top flip between three queues, for example one for each party. Click the name to change it. The queue you see is the live one: <b style="color:#6ee7b7">+ Queue</b>, guests' phones, Next singer and Auto next all use it. If you flip to another queue to prepare it during a party, flip back when you are done.</div>
-        <div><b style="color:#D2AD6C">The padlock</b> — <b>New party</b> locks the queue, so a stray click on the arrows cannot change it during the party. Click the padlock next to the name to unlock, or to lock without starting a new party. If you have already prepared a queue, use the padlock: New party empties it.</div>
-        <div><b style="color:#D2AD6C">New party</b> — starts fresh: it empties the queue and resets everyone's counts. Songs, pitches and singers stay.</div>
+        <div><b style="color:#D2AD6C">The padlock</b> — <b>New party</b> locks the queue, so a stray click on the arrows cannot change it during the party. Click the padlock next to the name to unlock, or to lock without starting a new party.</div>
+        <div><b style="color:#D2AD6C">New party</b> — starts fresh without losing the songs: those already sung come back to the queue, everyone's count goes to zero, and the queue locks. To empty a queue use <b>Clear the queue</b>.</div>
           </div>
         </div>
 
@@ -2114,7 +2114,7 @@ if ($KAR_LOCAL) {
       </div>
       <div style="text-align:center;font-size:11px;color:#94a3b8;margin:-4px 0 6px"><span style="color:#4ade80;font-weight:800">● Live</span> — guests add to this queue</div>
       <div id="kar-q-tools">
-        <button type="button" onclick="karQNewParty(this)" title="Start from scratch: empties the queue and sets everyone's song count back to zero." style="font-family:inherit;background:none;color:#cbd5e1;cursor:pointer">New
+        <button type="button" onclick="karQNewParty(this)" title="Start a new party: the songs stay, everyone starts from zero." style="font-family:inherit;background:none;color:#cbd5e1;cursor:pointer">New
 party</button>
         <label id="kar-fairbox" title="With this on, every new request is placed so everyone sings one song before anyone sings a second (counting only the last 12 hours). The queue below shows the real order and Next singer always plays the top one. You can still move any request up or down.">
           <input type="checkbox" id="kar-q-fair" onchange="karQFairSet(this.checked)">
@@ -5041,11 +5041,11 @@ function karPickFolder(){
     }
     // New party = start from scratch (the owner, 2026-12-23): the queue empties and every count goes back to zero.
     function karQNewPartyDo(){
-      var fd = new FormData(); fd.append('form_type', 'karaoke_q_clear');
-      karQPost(fd).then(function(){ var fn = new FormData(); fn.append('form_type', 'karaoke_q_newparty'); return karQPost(fn); }).catch(function(){ alert('Network error.'); });
+      var fn = new FormData(); fn.append('form_type', 'karaoke_q_newparty');
+      karQPost(fn).catch(function(){ alert('Network error.'); });
     }
     function karQNewParty(btn){
-      karAskBeside(btn, 'Start a new party?', 'This empties the queue and everyone starts from zero. Songs, pitches and Singer lists are untouched.', 'New party', karQNewPartyDo, '#166534', '#16a34a', '#6ee7b7');
+      karAskBeside(btn, 'Start a new party?', 'The songs stay, including those already sung, and everyone starts from zero. To empty the queue use Clear the queue.', 'New party', karQNewPartyDo, '#166534', '#16a34a', '#6ee7b7');
     }
     function karQFairSet(on){
       var fd = new FormData(); fd.append('form_type', 'karaoke_q_fair'); fd.append('on', on ? '1' : '0');
