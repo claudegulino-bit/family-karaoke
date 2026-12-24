@@ -885,7 +885,7 @@ if ($KAR_LOCAL) {
                              font-size: 11px !important; }
   /* 🆕 New: the name carries the quality numbers, so it keeps a floor and the Duplicate column gives way instead (the owner, 2026-12-24: "I only see one number"). */
   .kar-simple .kar-newname, .kar-simple.kar-qside #kar-list .kar-newname, .kar-simple.kar-qside #kar-h-song.kar-newname { min-width: 180px !important; white-space: normal !important; }
-  .kar-simple .kar-dupcol, .kar-simple #kar-h-dup { flex: 0 1 300px !important; min-width: 0; overflow: hidden; }
+  .kar-simple .kar-dupcol, .kar-simple #kar-h-dup { flex: 0 1 300px !important; min-width: 150px; overflow: hidden; }
   .kar-score { white-space: nowrap; display: inline-block; }
   .kar-simple .kar-play    { width: 78px !important; font-size: 12.5px !important; padding: 3px 0 !important; }
   .kar-simple #kar-h-casai { width: 78px !important; font-size: 11px !important; }
@@ -2474,7 +2474,7 @@ party</button>
     function karVersionsHtml(full){
       var n = karVersionsOf(full).length;
       if (!n) return '';
-      return ' <button type="button" class="kar-vers" data-song="' + karEscA(full) + '" title="Show this song and the others with the same title, with their quality scores" style="font-family:inherit;cursor:pointer;background:rgba(96,165,250,.12);border:1px solid #60a5fa;color:#bfdbfe;font-weight:700;font-size:11px;line-height:1.25;padding:3px 8px;border-radius:8px">Other<br>versions (' + n + ')</button>';
+      return ' <button type="button" class="kar-vers" data-song="' + karEscA(full) + '" title="Show this song and the others with the same title, with their quality scores" style="font-family:inherit;cursor:pointer;background:rgba(96,165,250,.12);border:1px solid #60a5fa;color:#bfdbfe;font-weight:700;font-size:11.5px;line-height:1.25;padding:3px 10px;border-radius:999px;white-space:nowrap">Other versions (' + n + ')</button>';
     }
     document.addEventListener('click', function(e){
       var b = e.target.closest ? e.target.closest('.kar-vers') : null; if (!b) return;
@@ -2882,11 +2882,14 @@ party</button>
         + '</span>';
     }
     function karDupCell(full){
-      var d = KAR_DUP[full];
-      if (!d) return '<span class="kar-dupcol" style="flex:0 0 auto;width:300px;font-size:11px;color:#64748b" '
-        + 'title="Nothing was flagged when this song came down.">—</span>';
-      return '<span class="kar-dupcol" style="flex:0 0 auto;width:300px;font-size:10.5px;line-height:1.35;color:#94a3b8" title="' + karEsc(d) + '">'
-        + '<b style="color:#D2AD6C;font-size:11px">⚠ You may already have this</b><br>' + karEsc(d) + '</span>';
+      // The wide column also carries "Other versions", on one line beside the warning (the owner, 2026-12-24).
+      var d = KAR_DUP[full], b = karVersionsHtml(full);
+      var open = '<span class="kar-dupcol" style="flex:0 0 auto;width:300px;display:flex;align-items:center;gap:10px;font-size:10.5px;line-height:1.35;color:#94a3b8"';
+      if (!d) return open + ' title="Nothing was flagged when this song came down.">' + (b || '<span style="font-size:11px;color:#64748b">—</span>') + '</span>';
+      var warn = '<b style="color:#D2AD6C;font-size:10.5px;white-space:nowrap">⚠ You may already have this</b>';
+      // with the button there, the names are one press away, so the warning stays a single line under it
+      if (b) return open.replace('align-items:center;gap:10px', 'flex-direction:column;align-items:flex-start;justify-content:center;gap:2px') + ' title="' + karEsc(d) + '">' + b + warn + '</span>';
+      return open + ' title="' + karEsc(d) + '"><span style="min-width:0">' + warn + '<br>' + karEsc(d) + '</span></span>';
     }
     // Back to the singer's own order after sorting by name (the owner, 2026-12-17).
     function karSeqRestore(){ if (karSort !== '') { karClearSearch(false); karSort = ''; karRender(); } }
@@ -3067,10 +3070,10 @@ party</button>
           // Nothing but the row's place in the list on screen, counted fresh on every render —
           // sort, search or switch list and it starts at 1 again. It is a way to say "play 129"
           // out loud, not an identity: it deliberately has no tie to the song or the database.
-          + '<span class="kar-seq" style="flex:0 0 auto;display:inline-flex;align-items:center;gap:4px' + (karView === 'new' ? ';flex-direction:column;width:100px' : '') + '">' + upB
+          + '<span class="kar-seq" style="flex:0 0 auto;display:inline-flex;align-items:center;gap:4px">' + upB
           + '<span class="kar-num"' + (canOrder ? ' data-ord="1" data-i="' + i + '" title="Click the number, type the place you want, press Enter: the song jumps straight there."' : '') + ' style="flex:0 0 auto;width:40px;text-align:center;font-size:14px;font-weight:400;white-space:nowrap;' + (canOrder ? 'cursor:text;' : '')
           + 'font-variant-numeric:tabular-nums;color:' + ((pendHere || playing) ? '#D2AD6C' : '#e2e8f0') + '">'
-          + (pendHere ? karPend.to : (savedNo && savedNo[full] ? savedNo[full] : rowNo)) + '</span>' + dnB + (karView === 'new' ? karVersionsHtml(full) : '') + '</span>'
+          + (pendHere ? karPend.to : (savedNo && savedNo[full] ? savedNo[full] : rowNo)) + '</span>' + dnB + '</span>'
           // 460px fits 9 of every 10 real filenames on one line (measured: half are ≤45
           // characters, 90% ≤66); the long ones wrap to a second line rather than pushing
           // the Duplicate column out to the far right where it read as stranded.
