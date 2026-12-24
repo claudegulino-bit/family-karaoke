@@ -472,7 +472,7 @@ $_db = $tokenOk ? kar_catalog() : [];
         + '<img src="' + gEsc(h.thumb) + '" alt="" style="flex:0 0 64px;width:64px;height:36px;object-fit:cover;border-radius:5px;background:#1e293b">'
         + '<div style="flex:1;min-width:0">'
         + '<div style="color:#e2e8f0;font-size:12.5px;font-weight:600;line-height:1.35">' + gEsc(h.title) + '</div>'
-        + '<div style="color:#64748b;font-size:11px">' + gEsc(h.chan) + (h.len ? ' · ' + gEsc(h.len) : '') + '</div>'
+        + '<div style="color:#64748b;font-size:11px">' + gEsc(h.chan) + (h.len ? ' · ' + gEsc(h.len) : '') + (h.views ? ' · ' + Number(h.views).toLocaleString('en-US') + ' views' : '') + '</div>'
         + '</div></div>');
     }
     res.innerHTML = out.join('') + '<div id="g-confirm"></div>';
@@ -494,7 +494,7 @@ $_db = $tokenOk ? kar_catalog() : [];
     }
     var html = '<div style="margin-top:10px;background:#121620;border:1px solid #334155;border-radius:10px;padding:11px 12px">'
       + '<div style="color:#e2e8f0;font-size:13px;font-weight:700;line-height:1.35">' + gEsc(h.title) + '</div>'
-      + '<div style="color:#64748b;font-size:11px;margin-bottom:9px">' + gEsc(h.chan) + (h.len ? ' · ' + gEsc(h.len) : '') + '</div>';
+      + '<div style="color:#64748b;font-size:11px;margin-bottom:9px">' + gEsc(h.chan) + (h.len ? ' · ' + gEsc(h.len) : '') + (h.views ? ' · ' + Number(h.views).toLocaleString('en-US') + ' views' : '') + '</div>';
     if (h.have && h.have.length) {
       html += '<div style="color:#D2AD6C;font-size:12px;margin-bottom:8px">We already have: <b>' + gEsc(h.have[0].label) + '</b></div>'
         + '<button type="button" onclick="gSingOurs(' + i + ')" style="width:100%;font-family:inherit;background:#3b3324;border:1px solid #D2AD6C;color:#f3d9a4;cursor:pointer;font-size:13.5px;font-weight:700;padding:10px 0;border-radius:9px">🎤 Sing ours — ready now</button>'

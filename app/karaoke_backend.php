@@ -2210,7 +2210,7 @@ function kar_yt_search(string $query, int $limit = 30, bool $wantKaraoke = true)
     }
     $cmd = escapeshellarg(kar_tool('yt-dlp'))
          . ' --no-warnings --flat-playlist --skip-download'
-         . ' --print ' . escapeshellarg("%(id)s\t%(title)s\t%(duration)s\t%(channel)s\t%(playlist_index)s")
+         . ' --print ' . escapeshellarg("%(id)s\t%(title)s\t%(duration)s\t%(channel)s\t%(playlist_index)s\t%(view_count)s")
          . $cookies . ' ' . $searchArgs . ' 2>/dev/null';
     $out = (string)@shell_exec($cmd);
     $rows = []; $batches = [[]]; $prevIx = PHP_INT_MAX;   // one batch per search; yt-dlp restarts playlist_index at 1 for each
@@ -2231,6 +2231,7 @@ function kar_yt_search(string $query, int $limit = 30, bool $wantKaraoke = true)
             'secs'  => $secs,
             'len'   => $secs > 0 ? sprintf('%d:%02d', intdiv($secs, 60), $secs % 60) : '',
             'chan'  => $chan,
+            'views' => (isset($p[5]) && is_numeric($p[5])) ? (int)$p[5] : 0,   // YouTube view count; 0 = not given
             // built from the id rather than asked for: always present, always valid
             'thumb' => 'https://i.ytimg.com/vi/' . $p[0] . '/mqdefault.jpg',
             // Full filenames, not display names: the page offers "sing ours", and that
