@@ -2,11 +2,13 @@
 """Cantoria quality scores for a Mac's own songs: speed, pitch and sound, each out of 10. READ-ONLY - no song is ever changed.
 Started quietly by the Cantoria page. Songs the published update already has scores for are skipped; the newest songs are measured first.
 Results go to song_scores_local.json next to this file."""
-import fcntl, hashlib, json, os, shutil, subprocess, sys, time, unicodedata
+import fcntl, hashlib, json, os, re, shutil, subprocess, sys, time, unicodedata
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 VENV = os.path.join(HERE, "quality", ".venv")
 OUT = os.path.join(HERE, "song_scores_local.json")
+BETTER = os.path.join(HERE, "song_candidates.json")     # choices found for weak songs; nothing is downloaded
+PAUSE_S = 8                                              # between two searches
 os.environ["PATH"] = os.environ.get("PATH", "/usr/bin:/bin") + ":/opt/homebrew/bin:/usr/local/bin"
 
 
@@ -193,6 +195,60 @@ def scores_for(rec, yt):
     return out + [firm, "; ".join(t for t in texts if t)[:240], texts]
 
 
+def weak(sc): return any(v is not None and v < 8 for v in sc[:3])
+
+
+def find_better(name, ytdlp):
+    """Up to three YouTube choices for a weak song, of a similar length. Search only."""
+    stem = os.path.splitext(name)[0]
+    q = " ".join(re.sub(r"[\(\[][^\)\]]*[\)\]]", " ", stem).replace("_", " ").split())
+    q = re.sub(r"\s+CSG\b.*$", "", q)
+    q += " lyrics" if re.search(r"lyrics|testo", stem, re.I) else " karaoke"
+    r = subprocess.run([ytdlp, "--no-warnings", "--flat-playlist", "--skip-download",
+                        "--print", "%(id)s\t%(title)s\t%(duration)s\t%(channel)s\t%(view_count)s", "ytsearch10:" + q],
+                       capture_output=True, text=True, timeout=120)
+    if r.returncode != 0: return None
+    plain = lambda t: re.sub(r"[^a-z0-9]+", " ", unicodedata.normalize("NFD", t).encode("ascii", "ignore").decode().lower()).split()
+    words = [w for w in plain(q) if len(w) > 2 and w not in ("karaoke", "lyrics", "testo", "version", "versione")]
+    return words, [l.split("\t") for l in r.stdout.splitlines() if l.count("\t") == 4]
+
+
+def pick(words, rows, length):
+    plain = lambda t: re.sub(r"[^a-z0-9]+", " ", unicodedata.normalize("NFD", t).encode("ascii", "ignore").decode().lower()).split()
+    out = []
+    for vid, title, dur, chan, views in rows:
+        try: d = float(dur)
+        except ValueError: continue
+        if length and abs(d - length) > 0.25 * length: continue
+        have = set(plain(title))
+        if words and sum(w in have for w in words) * 2 < len(words): continue
+        out.append({"url": "https://www.youtube.com/watch?v=" + vid, "title": title, "chan": chan, "views": int(views) if views.isdigit() else 0,
+                    "len": "%d:%02d" % (int(d) // 60, int(d) % 60), "thumb": "https://i.ytimg.com/vi/%s/mqdefault.jpg" % vid})
+        if len(out) == 3: break
+    return out
+
+
+def search_weak(songs, store):
+    ytdlp = shutil.which("yt-dlp")
+    if not ytdlp: return
+    try: found = json.load(open(BETTER))
+    except Exception: found = {}
+    for name, e in sorted(store.items(), key=lambda kv: -kv[1]["mtime"]):
+        if not weak(e["s"]) or (name in found and found[name].get("size") == e["size"]): continue
+        path = os.path.join(songs, name)
+        if not os.path.isfile(path): continue
+        try:
+            got = find_better(name, ytdlp)
+            if got is None: return                  # no network or YouTube refused: try again another time
+            dur = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", path], capture_output=True, text=True).stdout.strip()
+            hits = pick(got[0], got[1], float(dur) if dur else 0)
+        except Exception: continue
+        found[name] = {"size": e["size"], "hits": hits}
+        with open(BETTER + ".tmp", "w") as w: json.dump(found, w, ensure_ascii=False)
+        os.replace(BETTER + ".tmp", BETTER)
+        time.sleep(PAUSE_S)
+
+
 def main():
     cfg = json.load(open(os.path.join(HERE, "karaoke_standalone.json")))
     songs = cfg.get("songs_folder") or ""
@@ -210,11 +266,11 @@ def main():
         if not f.lower().endswith(".mp4") or f.startswith(".") or known(f): continue
         st = os.stat(os.path.join(songs, f)); e = store.get(nfc(f))
         if not e or e["size"] != st.st_size or e["mtime"] != int(st.st_mtime): todo.append((st.st_mtime, f, st.st_size))
-    if not todo: return
+    os.nice(10)
+    if not todo: return search_weak(songs, store)
     ensure_numpy()
     global np
     import numpy as np
-    os.nice(10)
     for mtime, f, size in sorted(todo, reverse=True):
         while subprocess.run(["pgrep", "-x", "mpv"], capture_output=True).returncode == 0: time.sleep(20)   # never while a song is playing
         try: sc = scores_for(measure_one(f, songs), None)
@@ -222,6 +278,7 @@ def main():
         store[nfc(f)] = {"size": size, "mtime": int(mtime), "s": sc}
         with open(OUT + ".tmp", "w") as w: json.dump(store, w, ensure_ascii=False)
         os.replace(OUT + ".tmp", OUT)
+    search_weak(songs, store)
 
 
 if __name__ == "__main__":

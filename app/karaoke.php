@@ -461,7 +461,8 @@ if ($KAR_LOCAL && is_file(__DIR__ . '/cantoria_quality.py')) {
     @exec('cd ' . escapeshellarg(__DIR__) . ' && nohup /usr/bin/python3 cantoria_quality.py >> song_quality.log 2>&1 </dev/null &');
     if (isset($_GET['kar_scores'])) {
         $o = []; foreach ((array)json_decode((string)@file_get_contents(__DIR__ . '/song_scores_local.json'), true) as $n => $e) { if (isset($e['s'])) $o[$n] = $e['s']; }
-        header('Content-Type: application/json'); header('Cache-Control: no-store'); echo json_encode((object)$o, JSON_UNESCAPED_UNICODE); exit;
+        $c = []; foreach ((array)json_decode((string)@file_get_contents(__DIR__ . '/song_candidates.json'), true) as $n => $e) { if (!empty($e['hits'])) $c[$n] = $e['hits']; }
+        header('Content-Type: application/json'); header('Cache-Control: no-store'); echo json_encode(['scores' => (object)$o, 'better' => (object)$c], JSON_UNESCAPED_UNICODE); exit;
     }
 }
 
@@ -2184,16 +2185,39 @@ party</button>
     var KAR_ASKED = <?= json_encode((object)$_kjAsked, JSON_UNESCAPED_UNICODE) ?>;
     // this Mac's own scores arrive while the page stays open: ask once a minute
     if (KAR_LOCAL) setInterval(function(){
-      fetch('karaoke.php?kar_scores=1').then(function(r){ return r.json(); }).then(function(j){
-        var n = 0; Object.keys(j).forEach(function(k){ if (!KAR_SCORES[k]) { KAR_SCORES[k] = j[k]; n++; } });
-        var a = document.activeElement;
-        if (n && !(a && a.tagName === 'INPUT') && (karView === 'new' || KAR_VERSIONS)) karRender();
-      }).catch(function(){});
+      karLocalScores();
     }, 60000);
+    var KAR_BETTER = {}, KAR_WEAK = false, KAR_CHOOSING = false;
+    function karLocalScores(){
+      fetch('karaoke.php?kar_scores=1').then(function(r){ return r.json(); }).then(function(j){
+        var n = 0; Object.keys(j.scores || {}).forEach(function(k){ if (!KAR_SCORES[k]) { KAR_SCORES[k] = j.scores[k]; n++; } });
+        Object.keys(j.better || {}).forEach(function(k){ if (!KAR_BETTER[k]) { KAR_BETTER[k] = j.better[k]; n++; } });
+        var a = document.activeElement;
+        if (n && !KAR_CHOOSING && !(a && a.tagName === 'INPUT') && KAR_SMODE === 'list') karRender();
+      }).catch(function(){});
+    }
+    if (KAR_LOCAL) setTimeout(karLocalScores, 1500);
+    function karIsWeak(full){ var sc = karScoreOf(full); return !!sc && [sc[0], sc[1], sc[2]].some(function(v){ return v !== null && v < 8; }); }
+    document.addEventListener('click', function(e){
+      if (!e.target.closest) return;
+      var w = e.target.closest('.kar-weak');
+      if (w) { e.preventDefault(); karSwitch('db', document.getElementById('kar-chip-db')); KAR_WEAK = true; karRender(); return; }
+      var b = e.target.closest('.kar-choices'); if (!b) return;
+      e.stopPropagation(); e.preventDefault();
+      var full = b.getAttribute('data-song');
+      KAR_YT_HITS = KAR_BETTER[full] || []; KAR_SY_GOT = {}; KAR_SY_SEEN = {}; KAR_SY_OPEN = -1; KAR_CHOOSING = full;
+      karSimpleYtRender();
+    }, true);
     // 🆕 Song Trials: any score below 8 gets a "Find a better one" button (the owner, 2026-12-24). It only asks; he still chooses before anything is swapped.
     function karBetterHtml(full){
       var sc = karScoreOf(full);
-      if (KAR_LOCAL || !sc || ![sc[0], sc[1], sc[2]].some(function(v){ return v !== null && v < 8; })) return '';
+      if (KAR_LOCAL) {
+        if (!karIsWeak(full)) return '';
+        var h = KAR_BETTER[full];
+        if (!h) return ' <span style="margin-left:10px;font-size:11.5px;color:#64748b">looking for a better one…</span>';
+        return ' <button type="button" class="kar-choices" data-song="' + karEscA(full) + '" style="margin-left:10px;font-family:inherit;cursor:pointer;background:#3b3324;border:1px solid #D2AD6C;color:#f3d9a4;font-weight:700;font-size:12px;padding:3px 11px;border-radius:999px;white-space:nowrap">Better ones (' + h.length + ')</button>';
+      }
+      if (!sc || ![sc[0], sc[1], sc[2]].some(function(v){ return v !== null && v < 8; })) return '';
       if (KAR_ASKED[full]) return ' <a class="kar-asked" href="/song_health.php?r=REPLACE" target="_blank" rel="noopener" style="margin-left:10px;font-size:12px;font-weight:700;color:#f3d9a4">Asked &mdash; see the choices</a>';
       return ' <button type="button" class="kar-better" data-song="' + karEscA(full) + '" style="margin-left:10px;font-family:inherit;cursor:pointer;background:#3b3324;border:1px solid #D2AD6C;color:#f3d9a4;font-weight:700;font-size:12px;padding:3px 11px;border-radius:999px">Find a better one</button>';
     }
@@ -2416,7 +2440,7 @@ party</button>
       var _qp = document.getElementById('kar-q-panel');
       if (!(_qp && _qp.style.display !== 'none' && window.innerWidth >= 1100)) karPanelClose();
       karView = view;
-      KAR_VERSIONS = false;
+      KAR_VERSIONS = false; KAR_WEAK = false; KAR_CHOOSING = false;
       // Only the CLASS changes. karSwitch used to paint each chip inline, which made them
       // unstyleable from CSS - and on a white bar an inline dark background is simply wrong.
       // (#kar-tier-sel loses kar-on here too; karRender puts it back in Singer view.)
@@ -2972,7 +2996,8 @@ party</button>
       if (KAR_VERSIONS && karView === 'db' && !q) {
         src = KAR_DATA.vers = ((KAR_DATA.db || []).indexOf(KAR_VERSIONS) !== -1 ? [KAR_VERSIONS] : []).concat(karVersionsOf(KAR_VERSIONS)); karRenderedView = 'vers';
       }
-      var hsn = document.getElementById('kar-h-song'); if (hsn) hsn.classList.toggle('kar-newname', karView === 'new' || !!KAR_VERSIONS);
+      if (KAR_WEAK && karView === 'db' && !q) { src = KAR_DATA.weak = (KAR_DATA.db || []).filter(karIsWeak); karRenderedView = 'weak'; }
+      var hsn = document.getElementById('kar-h-song'); if (hsn) hsn.classList.toggle('kar-newname', karView === 'new' || !!KAR_VERSIONS || KAR_WEAK);
       var hd = document.getElementById('kar-h-dup');
       if (hd) hd.style.display = (karView === 'new') ? '' : 'none';
       var hc = document.getElementById('kar-h-chk');
@@ -3098,10 +3123,10 @@ party</button>
           // the Duplicate column out to the far right where it read as stranded.
           // The name IS the rename control — click it and it becomes a text box. There used to be
           // a separate ✎ column; the owner asked for it back, the row already has enough buttons.
-          + '<span class="kar-name' + (karView === 'new' || KAR_VERSIONS ? ' kar-newname' : '') + '" data-i="' + i + '" title="Click to rename — this changes the REAL file name in the music folder" '
+          + '<span class="kar-name' + (karView === 'new' || KAR_VERSIONS || KAR_WEAK ? ' kar-newname' : '') + '" data-i="' + i + '" title="Click to rename — this changes the REAL file name in the music folder" '
           + 'style="flex:0 0 auto;width:460px;word-break:break-word;font-size:13px;cursor:text;color:' + (playing ? '#D2AD6C;font-weight:700' : '#e2e8f0') + '">' + karEsc(name)
           // 🆕 New also shows the three quality scores under the name (the owner, 2026-12-24: "we want to see the scores"). Song Trials only - no score columns in the other lists. A click explains them (.kar-score).
-          + ((karView === 'new' || KAR_VERSIONS) ? (karScoreOf(full)
+          + ((karView === 'new' || KAR_VERSIONS || KAR_WEAK) ? (karScoreOf(full)
               ? '<div><span class="kar-score" data-song="' + karEscA(full) + '" title="Quality out of 10: speed, pitch, sound. Click to see why." style="cursor:pointer;font-size:12.5px;color:#94a3b8">Quality&nbsp; ' + karScoreHtml(full) + '</span>' + karBetterHtml(full) + '</div>'
               : '<div style="font-size:12px;color:#64748b;font-weight:400">Quality: not measured yet</div>') : '')
           + '</span>'
@@ -3148,8 +3173,13 @@ party</button>
       setTimeout(karQMark, 0);
       var versTop = karRenderedView === 'vers' ? '<div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;padding:6px 8px;color:#bfdbfe;font-size:13.5px;font-weight:700">This song first, then the others with the same title. To delete one, click its name.'
           + '<button type="button" onclick="karSwitch(\'new\', document.getElementById(\'kar-chip-new\'))" style="font-family:inherit;cursor:pointer;background:#1e293b;border:1px solid #60a5fa;color:#bfdbfe;border-radius:999px;padding:4px 12px;font-size:12.5px;font-weight:700">&larr; Back to Song Trials</button></div>' : '';
+      if (KAR_LOCAL && karView === 'new' && !q) {
+        var nWeak = (KAR_DATA.db || []).filter(karIsWeak).length;
+        if (nWeak) versTop = '<div style="padding:6px 8px"><button type="button" class="kar-weak" style="font-family:inherit;cursor:pointer;background:#3b3324;border:1px solid #D2AD6C;color:#f3d9a4;font-weight:700;font-size:13px;padding:5px 14px;border-radius:999px">' + nWeak + (nWeak === 1 ? ' of your songs scored' : ' of your songs scored') + ' below 8 — show them</button></div>';
+      }
+      if (karRenderedView === 'weak') versTop = '<div style="padding:6px 8px;color:#f3d9a4;font-size:13.5px;font-weight:700">Your songs that scored below 8.</div>';
       listEl.innerHTML = out.length ? (versTop + out.join('') + karSimpleYtFoot(q))
-        : (karView === 'best' && !src.length
+        : versTop + (karView === 'best' && !src.length
            ? '<p style="color:#94a3b8;font-size:13px">' + karEsc(karWho) + '’s list is empty — open 🗂 Song Database and click the ☆ on their songs to build it.</p>'
            : (karView === 'new' && !src.length
               ? '<p style="color:#94a3b8;font-size:13px">Nothing waiting to be checked — new songs land here automatically when they arrive.</p>'
@@ -4752,8 +4782,10 @@ function karPickFolder(){
           + '</span></div>';
       }).join('');
       document.getElementById('kar-list').innerHTML =
-        '<p style="color:#94a3b8;font-size:14px;padding:12px 6px 2px">' + KAR_YT_HITS.length +
-        ' results \u2014 tap the one you want. It downloads and joins your songs.</p>' + out;
+        (KAR_CHOOSING
+          ? '<p style="color:#f3d9a4;font-size:14px;font-weight:700;padding:12px 6px 2px">Better choices for ' + karEsc(String(KAR_CHOOSING).replace(/\.[a-z0-9]{2,4}$/i, ''))
+            + '. Watch first. The one you get lands in Song Trials; your song is not touched. <button type="button" onclick="karSwitch(\'new\', document.getElementById(\'kar-chip-new\'))" style="font-family:inherit;cursor:pointer;background:#1e293b;border:1px solid #60a5fa;color:#bfdbfe;border-radius:999px;padding:4px 12px;font-size:12.5px;font-weight:700">&larr; Back</button></p>'
+          : '<p style="color:#94a3b8;font-size:14px;padding:12px 6px 2px">' + KAR_YT_HITS.length + ' results \u2014 tap the one you want. It downloads and joins your songs.</p>') + out;
     }
     function karSimpleGet(i, btn){
       var h = KAR_YT_HITS[i]; if (!h) return;
@@ -4827,7 +4859,7 @@ function karPickFolder(){
       inp.focus();
     }
     // Typing only filters in list mode - in the other two the box is holding a question, not a filter.
-    function karSearchInput(){ KAR_VERSIONS = false; if (KAR_SMODE === 'list') karRender(); }
+    function karSearchInput(){ KAR_VERSIONS = false; KAR_WEAK = false; KAR_CHOOSING = false; if (KAR_SMODE === 'list') karRender(); }
     function karSearchKey(ev){
       if (ev.key === 'Escape'){ karClearSearch(true); return; }
       if (ev.key === 'Enter' && KAR_SMODE !== 'list'){ ev.preventDefault(); karSearchGo(); }
