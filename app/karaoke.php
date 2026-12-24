@@ -883,6 +883,10 @@ if ($KAR_LOCAL) {
                              font-size: 13.5px !important; }
   .kar-simple #kar-h-song  { flex: 1 1 auto !important; width: auto !important; min-width: 0 !important;
                              font-size: 11px !important; }
+  /* 🆕 New: the name carries the quality numbers, so it keeps a floor and the Duplicate column gives way instead (the owner, 2026-12-24: "I only see one number"). */
+  .kar-simple .kar-newname, .kar-simple.kar-qside #kar-list .kar-newname, .kar-simple.kar-qside #kar-h-song.kar-newname { min-width: 180px !important; white-space: normal !important; }
+  .kar-simple .kar-dupcol, .kar-simple #kar-h-dup { flex: 0 1 300px !important; min-width: 0; overflow: hidden; }
+  .kar-score { white-space: nowrap; display: inline-block; }
   .kar-simple .kar-play    { width: 78px !important; font-size: 12.5px !important; padding: 3px 0 !important; }
   .kar-simple #kar-h-casai { width: 78px !important; font-size: 11px !important; }
   /* Per-row A B C (2026-09-28): same 84px footprint the old ↓ ☆ ↑ stepper had. Unlit = quiet
@@ -2811,9 +2815,9 @@ party</button>
     }
     function karDupCell(full){
       var d = KAR_DUP[full];
-      if (!d) return '<span style="flex:0 0 auto;width:300px;font-size:11px;color:#64748b" '
+      if (!d) return '<span class="kar-dupcol" style="flex:0 0 auto;width:300px;font-size:11px;color:#64748b" '
         + 'title="Nothing was flagged when this song came down.">—</span>';
-      return '<span style="flex:0 0 auto;width:300px;font-size:10.5px;line-height:1.35;color:#94a3b8" title="' + karEsc(d) + '">'
+      return '<span class="kar-dupcol" style="flex:0 0 auto;width:300px;font-size:10.5px;line-height:1.35;color:#94a3b8" title="' + karEsc(d) + '">'
         + '<b style="color:#D2AD6C;font-size:11px">⚠ You may already have this</b><br>' + karEsc(d) + '</span>';
     }
     // Back to the singer's own order after sorting by name (the owner, 2026-12-17).
@@ -2875,6 +2879,7 @@ party</button>
         KAR_DATA.bestq = (KAR_DATA.best || []).concat((KAR_DATA.db || []).filter(function(n){ return !_mine[n]; }));
         src = KAR_DATA.bestq; karRenderedView = 'bestq';
       }
+      var hsn = document.getElementById('kar-h-song'); if (hsn) hsn.classList.toggle('kar-newname', karView === 'new');
       var hd = document.getElementById('kar-h-dup');
       if (hd) hd.style.display = (karView === 'new') ? '' : 'none';
       var hc = document.getElementById('kar-h-chk');
@@ -3000,7 +3005,7 @@ party</button>
           // the Duplicate column out to the far right where it read as stranded.
           // The name IS the rename control — click it and it becomes a text box. There used to be
           // a separate ✎ column; the owner asked for it back, the row already has enough buttons.
-          + '<span class="kar-name" data-i="' + i + '" title="Click to rename — this changes the REAL file name in the music folder" '
+          + '<span class="kar-name' + (karView === 'new' ? ' kar-newname' : '') + '" data-i="' + i + '" title="Click to rename — this changes the REAL file name in the music folder" '
           + 'style="flex:0 0 auto;width:460px;word-break:break-word;font-size:13px;cursor:text;color:' + (playing ? '#D2AD6C;font-weight:700' : '#e2e8f0') + '">' + karEsc(name)
           // 🆕 New also shows the three quality scores under the name (the owner, 2026-12-24: "we want to see the scores"). New Songs only - no score columns in the other lists. A click explains them (.kar-score).
           + (karView === 'new' ? (karScoreOf(full)
