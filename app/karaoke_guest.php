@@ -201,6 +201,7 @@ $_db = $tokenOk ? kar_catalog() : [];
 <?php endforeach; ?>    <option value="+new">➕ New singer (my name is not here)</option>
   </select>
   <input id="g-name" type="text" placeholder="Type your first name" maxlength="20" autocomplete="given-name" style="display:none;margin-top:8px;width:100%;background:#121620;border:1px solid #334155;border-radius:10px;color:#e2e8f0;font-size:16px;padding:11px 13px">
+  <button type="button" id="g-ok" onclick="gDone()" style="display:none;margin-top:8px;width:100%;font-family:inherit;background:#166534;border:1px solid #16a34a;color:#fff;cursor:pointer;font-size:15px;font-weight:700;padding:11px 0;border-radius:10px">That's my name</button>
   <div id="g-maybe" style="display:none;margin-top:8px;background:rgba(210,173,108,.08);border:1px solid rgba(210,173,108,.35);border-radius:10px;padding:10px 12px">
     <p style="margin:0 0 8px;color:#D2AD6C;font-size:13px;font-weight:700">Are you one of these?</p>
     <div id="g-maybe-list" style="display:flex;flex-wrap:wrap;gap:8px"></div>
@@ -244,7 +245,7 @@ $_db = $tokenOk ? kar_catalog() : [];
   var nameEl = document.getElementById('g-name');
   var pickEl = document.getElementById('g-pick');
   var G_KNOWN = <?= json_encode($gKnown, JSON_UNESCAPED_UNICODE) ?>;
-  var G_ME = '', G_ASK = false;   // G_ASK: "are you one of these?" is waiting for an answer
+  var G_ME = '', G_NEW = '', G_ASK = false;   // G_ASK: "are you one of these?" is waiting for an answer
   function gKey(s){ return String(s).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9 ]/g,'').replace(/\s+/g,' ').trim(); }
   function gExact(n){ var k = gKey(n); return G_KNOWN.filter(function(x){ return gKey(x) === k; })[0] || ''; }
   // Short and formal forms of the same first name, English and Italian.
@@ -286,7 +287,7 @@ $_db = $tokenOk ? kar_catalog() : [];
     document.getElementById('g-initial-row').style.display = 'none';
   }
   function gIsKnown(name){        // a singer picked from the list: used exactly as saved
-    pickEl.value = name; nameEl.value = name; nameEl.style.display = 'none';
+    pickEl.value = name; nameEl.value = name; nameEl.style.display = 'none'; document.getElementById('g-ok').style.display = 'none';
     gHideAsk(); G_ME = name; gSave(name, name); gShowMe(); gGood(); gLine();
   }
   function gAskMaybe(like, typed){
@@ -298,13 +299,13 @@ $_db = $tokenOk ? kar_catalog() : [];
       box.appendChild(b);
     };
     like.forEach(function(n){ add("Yes, I'm " + n, true, function(){ gIsKnown(n); }); });
-    add("No, I'm new: " + typed, false, function(){ gHideAsk(); gClaim(false); });
+    add("No, I'm new: " + typed, false, function(){ clearTimeout(G_TYPING); G_NEW = typed; gHideAsk(); gClaim(false); });
     G_ASK = true; document.getElementById('g-maybe').style.display = '';
   }
   pickEl.addEventListener('change', function(){
     gHideAsk(); G_ME = ''; gShowMe();
-    if (pickEl.value === '+new') { nameEl.value = ''; nameEl.style.display = ''; nameEl.focus(); return; }
-    nameEl.style.display = 'none'; nameEl.value = pickEl.value;
+    if (pickEl.value === '+new') { nameEl.value = ''; nameEl.style.display = ''; document.getElementById('g-ok').style.display = ''; nameEl.focus(); return; }
+    nameEl.style.display = 'none'; document.getElementById('g-ok').style.display = 'none'; nameEl.value = pickEl.value;
     if (pickEl.value) gIsKnown(pickEl.value);
   });
   function gWho(){ return G_ASK ? '' : (G_ME || (pickEl.value === '+new' ? nameEl.value.trim() : '')); }
@@ -324,20 +325,32 @@ $_db = $tokenOk ? kar_catalog() : [];
     if (at.focus) at.focus();
   }
   // Typing a name clears the warning - nothing lingers once it is answered.
-  nameEl.addEventListener('input', function(){ if (nameEl.value.trim()) gGood(); });
+  // The check must not wait for the guest to leave the box (the owner, 2026-12-23: "I put
+  // down Claudia. Nothing happens"): it looks after a short pause in the typing.
+  var G_TYPING = null;
+  nameEl.addEventListener('input', function(){
+    if (nameEl.value.trim()) gGood();
+    gHideAsk(); G_ME = ''; gShowMe();
+    clearTimeout(G_TYPING);
+    G_TYPING = setTimeout(function(){
+      var typed = nameEl.value.trim(); if (typed.length < 3 || gExact(typed)) return;
+      var like = gLike(typed); if (like.length) gAskMaybe(like, typed);
+    }, 500);
+  });
+  nameEl.addEventListener('keydown', function(e){ if (e.key === 'Enter') { e.preventDefault(); gDone(); nameEl.blur(); } });
   function gShowMe(){
     var el = document.getElementById('g-whoami');
-    if (!el) return;
-    var typed = (nameEl.value || '').trim().toLowerCase();
-    el.textContent = (G_ME && G_ME.toLowerCase() !== typed) ? "In the queue you are " + G_ME : '';
+    if (el) el.textContent = G_ME ? '\u2713 You are singing as ' + G_ME : '';
   }
-  nameEl.addEventListener('change', function(){
-    gHideAsk(); G_ME = ''; gShowMe();
-    var typed = nameEl.value.trim(); if (!typed) return;
+  nameEl.addEventListener('change', function(){ gDone(); });
+  function gDone(){
+    clearTimeout(G_TYPING);
+    var typed = nameEl.value.trim(); if (!typed) { nameEl.focus(); return; }
     var same = gExact(typed); if (same) { gIsKnown(same); return; }
-    var like = gLike(typed);
+    gHideAsk(); G_ME = ''; gShowMe();
+    var like = typed === G_NEW ? [] : gLike(typed);   // already said "I'm new": not asked twice
     if (like.length) gAskMaybe(like, typed); else gClaim(false);
-  });
+  }
 
   function gClaim(withInitial){
     var first = nameEl.value.trim();
@@ -605,7 +618,7 @@ $_db = $tokenOk ? kar_catalog() : [];
     try { was = localStorage.getItem('kguest_granted') || ''; typed = localStorage.getItem('kguest_name') || ''; } catch(e){}
     var same = gExact(was || typed);
     if (same) { gIsKnown(same); return; }
-    if (was) { pickEl.value = '+new'; nameEl.style.display = ''; nameEl.value = typed || was; G_ME = was; gShowMe(); }
+    if (was) { pickEl.value = '+new'; nameEl.style.display = ''; document.getElementById('g-ok').style.display = ''; nameEl.value = typed || was; G_ME = was; gShowMe(); }
   })();
 </script>
 <?php endif; ?>
