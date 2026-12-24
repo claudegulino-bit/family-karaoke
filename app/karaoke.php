@@ -4610,6 +4610,16 @@ function karPickFolder(){
       if (l) l.scrollTop = top;
     }
     function karViews(n){ return Number(n).toLocaleString('en-US') + (Number(n) === 1 ? ' view' : ' views'); }
+    // What a result's own TITLE says about it (the owner, 2026-12-24: show what counts when choosing). Only what the title claims.
+    function karTags(title){
+      var t = String(title || ''), out = [];
+      if (/karaoke/i.test(t)) out.push('Karaoke'); else if (/\blyric|\btesto/i.test(t)) out.push('Lyrics');
+      if (/senza cori|no backing|without backing/i.test(t)) out.push('no backing vocals'); else if (/\bcori\b|backing vocal/i.test(t)) out.push('backing vocals');
+      if (/guide (vocal|melody|voice)|melodia guida|voce guida/i.test(t)) out.push('guide voice');
+      if (/\blive\b|dal vivo/i.test(t)) out.push('live');
+      if (/\bHD\b|\b1080p?\b|\b4K\b/i.test(t)) out.push('HD');
+      return out.join(' · ');
+    }
     function karSimpleYtRender(){
       // ⚠ NO CAP. EVERY result is shown. The Mac fetches 30 and a cap here throws the rest
       // away - which is the exact problem the over-fetch was built to solve: the one you want
@@ -4629,7 +4639,8 @@ function karPickFolder(){
           + '<a href="' + karEscA(h.url) + '" target="_blank" rel="noopener" onclick="karSimpleWatch(' + i + ')" title="Listen to it on YouTube first" style="flex:0 0 auto;font-family:inherit;text-decoration:none;font-size:14px;font-weight:800;padding:10px 14px;border-radius:8px;background:rgba(239,68,68,.14);border:1px solid #EF4444;color:#fca5a5">▶ Watch</a>'
           + '<img src="' + karEscA(h.thumb) + '" alt="" style="flex:0 0 auto;width:96px;height:54px;object-fit:cover;border-radius:5px;background:#1e293b">'
           + '<span style="font-size:17px;color:#e2e8f0;line-height:1.35">' + karEsc(h.title)
-          + (h.views ? '<div style="color:#94a3b8;font-size:13px;margin-top:3px">' + karViews(h.views) + '</div>' : '')
+          + '<div style="color:#94a3b8;font-size:13.5px;margin-top:4px">' + (h.chan && h.chan !== 'NA' ? '<b style="color:#93c5fd">' + karEsc(h.chan) + '</b>' : 'creator not given')
+          + (h.views ? ' · ' + karViews(h.views) : '') + (h.len ? ' · ' + karEsc(h.len) : '') + (karTags(h.title) ? ' · ' + karTags(h.title) : '') + '</div>'
           // ⚠ KEEP THIS. The server already tells us which songs he owns that look like this one
           // (h.have), and the first cut of this renderer dropped it. That warning is exactly what
           // catches a typo-driven duplicate - he searches a misspelt name, the library "has
@@ -4898,7 +4909,7 @@ function karPickFolder(){
           + '<img src="' + karEscA(h.thumb) + '" alt="" style="flex:0 0 72px;width:72px;height:41px;object-fit:cover;border-radius:5px;background:#1e293b">'
           + '<div style="flex:1;min-width:0">'
           + '<div style="color:#e2e8f0;font-size:12.5px;font-weight:600;line-height:1.35">' + karEsc(h.title) + '</div>'
-          + '<div style="color:#64748b;font-size:11px">' + karEsc(h.chan) + (h.len ? ' · ' + karEsc(h.len) : '') + (h.views ? ' · ' + karViews(h.views) : '') + why + '</div>'
+          + '<div style="color:#64748b;font-size:11px">' + karEsc(h.chan) + (h.len ? ' · ' + karEsc(h.len) : '') + (h.views ? ' · ' + karViews(h.views) : '') + (karTags(h.title) ? ' · ' + karTags(h.title) : '') + why + '</div>'
           + dup + '<div class="kar-ytmark" style="display:none;font-size:11px;font-weight:800;margin-top:2px"></div></div>'
           + '<div class="kar-dlrt">'
           + '<a href="' + karEscA(h.url) + '" target="_blank" rel="noopener" onclick="karYtTouch(' + i + ')" title="Open this video on YouTube — the row stays marked so you can find it when you come back" style="flex:0 0 auto;font-family:inherit;background:none;border:1px solid #334155;color:#e2e8f0;text-decoration:none;font-size:12px;font-weight:700;padding:7px 12px;border-radius:8px">▶ Watch</a>'
