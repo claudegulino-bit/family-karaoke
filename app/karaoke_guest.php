@@ -185,14 +185,26 @@ $_db = $tokenOk ? kar_catalog() : [];
 <?php if (!$tokenOk): ?>
   <p style="color:#f87171;font-size:14px;margin-top:14px">This link isn't active. Scan the QR code on the karaoke screen to get in — and if you already did, ask the host to show the code again (it may have been renewed).</p>
 <?php else: ?>
-  <p style="color:#94a3b8;font-size:12.5px;margin:0 0 12px">Song requests — type your first name, find your song, tap Request, and you'll see your place in the queue.</p>
-  <input id="g-name" type="text" list="g-names" placeholder="Your first name" maxlength="20" autocomplete="given-name" style="width:100%;background:#121620;border:1px solid #334155;border-radius:10px;color:#e2e8f0;font-size:15px;padding:11px 13px">
+  <p style="color:#94a3b8;font-size:12.5px;margin:0 0 12px">Song requests — choose your name, find your song, tap Request, and you'll see your place in the queue.</p>
 <?php
+  // Everybody who already sings here (the owner, 2026-12-23: guests were making a second
+  // copy of a singer under a slightly different name). They pick; typing is for newcomers.
   $gKnown = [];
-  try { foreach ($pdo->query("SELECT name FROM karaoke_singers ORDER BY name") as $r) $gKnown[$r['name']] = 1; } catch (Throwable $e) {}
-  try { foreach ($pdo->query("SELECT DISTINCT person FROM karaoke_best ORDER BY person") as $r) { if (!in_array($r['person'], ['Dance','Warm-Up'], true)) $gKnown[$r['person']] = 1; } } catch (Throwable $e) {}
+  $gAdd = function($n) use (&$gKnown) { $n = trim((string)$n); if ($n !== '' && !in_array($n, ['Dance','Warm-Up'], true)) $gKnown[mb_strtolower($n)] = $gKnown[mb_strtolower($n)] ?? $n; };
+  try { foreach ($pdo->query("SELECT name FROM karaoke_singers ORDER BY name") as $r) $gAdd($r['name']); } catch (Throwable $e) {}
+  try { foreach ($pdo->query("SELECT DISTINCT person FROM karaoke_best ORDER BY person") as $r) $gAdd($r['person']); } catch (Throwable $e) {}
+  ksort($gKnown); $gKnown = array_values($gKnown);
 ?>
-  <datalist id="g-names"><?php foreach (array_keys($gKnown) as $gk): ?><option value="<?= gh($gk) ?>"><?php endforeach; ?></datalist>
+  <select id="g-pick" aria-label="Your name" style="width:100%;background:#121620;border:1px solid #334155;border-radius:10px;color:#e2e8f0;font-family:inherit;font-size:16px;padding:11px 13px">
+    <option value="">Choose your name…</option>
+<?php foreach ($gKnown as $gk): ?>    <option value="<?= gh($gk) ?>"><?= gh($gk) ?></option>
+<?php endforeach; ?>    <option value="+new">➕ New singer (my name is not here)</option>
+  </select>
+  <input id="g-name" type="text" placeholder="Type your first name" maxlength="20" autocomplete="given-name" style="display:none;margin-top:8px;width:100%;background:#121620;border:1px solid #334155;border-radius:10px;color:#e2e8f0;font-size:16px;padding:11px 13px">
+  <div id="g-maybe" style="display:none;margin-top:8px;background:rgba(210,173,108,.08);border:1px solid rgba(210,173,108,.35);border-radius:10px;padding:10px 12px">
+    <p style="margin:0 0 8px;color:#D2AD6C;font-size:13px;font-weight:700">Are you one of these?</p>
+    <div id="g-maybe-list" style="display:flex;flex-wrap:wrap;gap:8px"></div>
+  </div>
   <div id="g-initial-row" style="display:none;margin-top:8px;background:rgba(210,173,108,.08);border:1px solid rgba(210,173,108,.35);border-radius:10px;padding:10px 12px">
     <p id="g-initial-msg" style="margin:0 0 7px;color:#D2AD6C;font-size:12.5px"></p>
     <div style="display:flex;gap:8px">
@@ -230,14 +242,72 @@ $_db = $tokenOk ? kar_catalog() : [];
   var gQueue = [];
   function gEsc(s){ return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
   var nameEl = document.getElementById('g-name');
-  try { var n0 = localStorage.getItem('kguest_name'); if (n0) nameEl.value = n0; } catch(e){}
-  var G_ME = '';
-  try { var m0 = localStorage.getItem('kguest_granted'); if (m0) { G_ME = m0; gShowMe(); } } catch(e){}
-  function gWho(){ return G_ME || nameEl.value.trim(); }
-  // NO NAME YET. An alert is the wrong tool here: on a phone it is a grey box you dismiss
-  // without reading, and the tap looks like it did nothing (the owner, 2026-09-13: "I click
-  // on one song and nothing happens"). Point at the field instead - scroll to it, ring it
-  // in red, focus it, and leave a line on screen that stays until the name is typed.
+  var pickEl = document.getElementById('g-pick');
+  var G_KNOWN = <?= json_encode($gKnown, JSON_UNESCAPED_UNICODE) ?>;
+  var G_ME = '', G_ASK = false;   // G_ASK: "are you one of these?" is waiting for an answer
+  function gKey(s){ return String(s).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9 ]/g,'').replace(/\s+/g,' ').trim(); }
+  function gExact(n){ var k = gKey(n); return G_KNOWN.filter(function(x){ return gKey(x) === k; })[0] || ''; }
+  // Short and formal forms of the same first name, English and Italian.
+  var G_NICK = ['joe joseph joey giuseppe peppe pino','mike michael michele','tony anthony antonio antony','vicky vickie vicki victoria vittoria',
+    'john johnny jon giovanni gianni','bob bobby rob robert roberto','bill billy will william guglielmo','sal salvatore salvo turi',
+    'dan danny daniel daniele','rose rosie rosa rosalia','steve steven stephen stefano','nick nicky nicholas nicola nico',
+    'frank francis francesco franco ciccio','carm carmela carmen melina','al alwyn alwin alvin','ella gabriella isabella','gio giovanni giorgio',
+    'jim jimmy james giacomo','chris christopher christian cristina christina','kathy kate katie katherine caterina catherine','liz beth elizabeth elisabetta',
+    'maria mary marie','angie angela angelina angelo','vinny vince vincent vincenzo enzo','lou louie louis luigi gigi'];
+  function gDist(a,b){
+    var d = [], i, j;
+    for (i = 0; i <= a.length; i++) d[i] = [i];
+    for (j = 0; j <= b.length; j++) d[0][j] = j;
+    for (i = 1; i <= a.length; i++) for (j = 1; j <= b.length; j++) {
+      d[i][j] = Math.min(d[i-1][j]+1, d[i][j-1]+1, d[i-1][j-1] + (a[i-1] === b[j-1] ? 0 : 1));
+      if (i > 1 && j > 1 && a[i-1] === b[j-2] && a[i-2] === b[j-1]) d[i][j] = Math.min(d[i][j], d[i-2][j-2]+1);
+    }
+    return d[a.length][b.length];
+  }
+  function gLike(typed){
+    var t = gKey(typed).split(' ')[0]; if (!t) return [];
+    return G_KNOWN.filter(function(x){
+      var k = gKey(x).split(' ')[0];
+      if (!k) return false;
+      if (k === t) return true;
+      if (Math.min(t.length, k.length) >= 3 && (k.indexOf(t) === 0 || t.indexOf(k) === 0)) return true;
+      if (Math.min(t.length, k.length) >= 3 && gDist(t, k) <= (Math.max(t.length, k.length) >= 6 ? 2 : 1)) return true;
+      return G_NICK.some(function(g){ var w = g.split(' '); return w.indexOf(t) >= 0 && w.indexOf(k) >= 0; });
+    }).slice(0, 4);
+  }
+  function gSave(typed, granted){ try { localStorage.setItem('kguest_name', typed); localStorage.setItem('kguest_granted', granted); } catch(e){} }
+  function gGood(){
+    var m = document.getElementById('g-need-name'); if (m) m.remove();
+    [nameEl, pickEl].forEach(function(el){ el.style.borderColor = ''; el.style.boxShadow = ''; });
+  }
+  function gHideAsk(){
+    G_ASK = false;
+    document.getElementById('g-maybe').style.display = 'none';
+    document.getElementById('g-initial-row').style.display = 'none';
+  }
+  function gIsKnown(name){        // a singer picked from the list: used exactly as saved
+    pickEl.value = name; nameEl.value = name; nameEl.style.display = 'none';
+    gHideAsk(); G_ME = name; gSave(name, name); gShowMe(); gGood(); gLine();
+  }
+  function gAskMaybe(like, typed){
+    var box = document.getElementById('g-maybe-list'); box.innerHTML = '';
+    var add = function(label, strong, fn){
+      var b = document.createElement('button'); b.type = 'button'; b.textContent = label; b.onclick = fn;
+      b.style.cssText = 'font-family:inherit;cursor:pointer;font-size:13.5px;font-weight:700;padding:10px 14px;border-radius:9px;'
+        + (strong ? 'background:#3b3324;border:1px solid #D2AD6C;color:#f3d9a4' : 'background:#1e293b;border:1px solid #475569;color:#cbd5e1');
+      box.appendChild(b);
+    };
+    like.forEach(function(n){ add("Yes, I'm " + n, true, function(){ gIsKnown(n); }); });
+    add("No, I'm new: " + typed, false, function(){ gHideAsk(); gClaim(false); });
+    G_ASK = true; document.getElementById('g-maybe').style.display = '';
+  }
+  pickEl.addEventListener('change', function(){
+    gHideAsk(); G_ME = ''; gShowMe();
+    if (pickEl.value === '+new') { nameEl.value = ''; nameEl.style.display = ''; nameEl.focus(); return; }
+    nameEl.style.display = 'none'; nameEl.value = pickEl.value;
+    if (pickEl.value) gIsKnown(pickEl.value);
+  });
+  function gWho(){ return G_ASK ? '' : (G_ME || (pickEl.value === '+new' ? nameEl.value.trim() : '')); }
   function gNeedName(){
     var msg = document.getElementById('g-need-name');
     if (!msg) {
@@ -247,25 +317,14 @@ $_db = $tokenOk ? kar_catalog() : [];
         + 'border:1px solid #ef4444;color:#fecaca;font-size:13px;font-weight:700';
       nameEl.parentNode.insertBefore(msg, nameEl.nextSibling);
     }
-    msg.textContent = 'Type your first name here first, so the host knows who is singing.';
-    nameEl.style.borderColor = '#ef4444';
-    nameEl.style.boxShadow = '0 0 0 3px rgba(239,68,68,.35)';
-    try { nameEl.scrollIntoView({block:'center', behavior:'smooth'}); } catch(e) { nameEl.scrollIntoView(); }
-    nameEl.focus();
+    var at = G_ASK ? document.getElementById('g-maybe') : (pickEl.value === '+new' ? nameEl : pickEl);
+    msg.textContent = G_ASK ? 'Answer the question about your name first.' : 'Choose your name here first, so the host knows who is singing.';
+    if (at !== document.getElementById('g-maybe')) { at.style.borderColor = '#ef4444'; at.style.boxShadow = '0 0 0 3px rgba(239,68,68,.35)'; }
+    try { at.scrollIntoView({block:'center', behavior:'smooth'}); } catch(e) { at.scrollIntoView(); }
+    if (at.focus) at.focus();
   }
   // Typing a name clears the warning - nothing lingers once it is answered.
-  nameEl.addEventListener('input', function(){
-    if (nameEl.value.trim()) {
-      var m = document.getElementById('g-need-name');
-      if (m) m.remove();
-      nameEl.style.borderColor = '';
-      nameEl.style.boxShadow = '';
-    }
-  });
-  // Only worth saying when the name you were GIVEN differs from the one you typed — when a
-  // second Claude turns up you become "Claude G" and need to know it. Otherwise your name is
-  // in the box right above and repeating it is noise (the owner, 2026-09-14: "I don't know if
-  // that's needed. I see my name right there").
+  nameEl.addEventListener('input', function(){ if (nameEl.value.trim()) gGood(); });
   function gShowMe(){
     var el = document.getElementById('g-whoami');
     if (!el) return;
@@ -273,13 +332,13 @@ $_db = $tokenOk ? kar_catalog() : [];
     el.textContent = (G_ME && G_ME.toLowerCase() !== typed) ? "In the queue you are " + G_ME : '';
   }
   nameEl.addEventListener('change', function(){
-    try { localStorage.setItem('kguest_name', nameEl.value.trim()); } catch(e){}
-    G_ME = ''; gShowMe(); gClaim(false);
+    gHideAsk(); G_ME = ''; gShowMe();
+    var typed = nameEl.value.trim(); if (!typed) return;
+    var same = gExact(typed); if (same) { gIsKnown(same); return; }
+    var like = gLike(typed);
+    if (like.length) gAskMaybe(like, typed); else gClaim(false);
   });
 
-  // Claim a name. If somebody is already singing under it, the page asks for the first
-  // letter of the surname — "Mike G" rather than "Mike 2", which means something to
-  // everyone in the room (the owner's rule, 2026-09-08).
   function gClaim(withInitial){
     var first = nameEl.value.trim();
     if (!first) { G_ME = ''; gShowMe(); return Promise.resolve(''); }
@@ -354,7 +413,7 @@ $_db = $tokenOk ? kar_catalog() : [];
   // the same shape as a play or a download.
   function gYt(){
     var who = gWho();
-    if (!who) { alert('Type your first name first, so the song is yours!'); nameEl.focus(); return; }
+    if (!who) { gNeedName(); return; }
     var q = document.getElementById('g-yt').value.trim();
     if (!q) { document.getElementById('g-yt').focus(); return; }
     var btn = document.getElementById('g-ytbtn'), res = document.getElementById('g-ytres');
@@ -436,7 +495,7 @@ $_db = $tokenOk ? kar_catalog() : [];
   function gGetIt(i){
     var h = G_HITS[i]; if (!h) return;
     var who = gWho();
-    if (!who) { alert('Type your first name first!'); nameEl.focus(); return; }
+    if (!who) { gNeedName(); return; }
     var box = document.getElementById('g-confirm');
     box.innerHTML = '<div style="color:#D2AD6C;font-size:12.5px;padding:8px 2px">Sending it to the karaoke…</div>';
     gPost({ action:'dlreq', name:who, url:h.url }).then(function(d){
@@ -449,7 +508,7 @@ $_db = $tokenOk ? kar_catalog() : [];
   function gSingOurs(i){
     var h = G_HITS[i]; if (!h || !h.have || !h.have.length) return;
     var who = gWho();
-    if (!who) { alert('Type your first name first!'); nameEl.focus(); return; }
+    if (!who) { gNeedName(); return; }
     var box = document.getElementById('g-confirm');
     box.innerHTML = '<div style="color:#D2AD6C;font-size:12.5px;padding:8px 2px">Adding you to the queue…</div>';
     gPost({ action:'req', name:who, song:h.have[0].file }).then(function(d){
@@ -541,6 +600,13 @@ $_db = $tokenOk ? kar_catalog() : [];
   window.addEventListener('pageshow', function(ev){ if (ev.persisted) { gFreshStart(); gPost({ action:'state' }).catch(function(){}); } });
 
   setInterval(function(){ gPost({ action:'state' }).catch(function(){}); }, 12000);
+  (function(){
+    var was = '', typed = '';
+    try { was = localStorage.getItem('kguest_granted') || ''; typed = localStorage.getItem('kguest_name') || ''; } catch(e){}
+    var same = gExact(was || typed);
+    if (same) { gIsKnown(same); return; }
+    if (was) { pickEl.value = '+new'; nameEl.style.display = ''; nameEl.value = typed || was; G_ME = was; gShowMe(); }
+  })();
 </script>
 <?php endif; ?>
 </div>

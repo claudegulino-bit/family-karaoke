@@ -383,6 +383,7 @@ try {
     case 'karaoke_q_play':
     case 'karaoke_q_arrange':
     case 'karaoke_q_fair':
+    case 'karaoke_q_short':
     case 'karaoke_q_newparty':
     case 'karaoke_q_clear': {
         $qState = function () use ($db) {
@@ -462,15 +463,17 @@ try {
             } elseif ($ft === 'karaoke_q_fair') {
                 kar_q_fair_set($db, (string)($_POST['on'] ?? '') === '1');
                 if (kar_q_fair_on($db)) kar_q_arrange($db);
+            } elseif ($ft === 'karaoke_q_short') {
+                kar_cfg_save(['intro_short' => (string)($_POST['on'] ?? '') === '1']);
             } elseif ($ft === 'karaoke_q_clear') {
                 $db->exec('DELETE FROM karaoke_sing_queue');
             }
             // A singer joining the queue with a photo but no intro yet: start it now, so it is
             // most likely ready by their turn. Cheap no-op when it is ready or already running.
             if ($ft === 'karaoke_q_add' && !empty($singer)) { try { kar_intro_spawn($singer); } catch (Throwable $e) { } try { kar_cb_kick(); } catch (Throwable $e) { } }
-            kj(['ok'=>true, 'error'=>'', 'queue'=>$qState(), 'sung'=>(object)$qSung(), 'fair'=>kar_q_fair_on($db), 'party'=>kar_q_party_info($db)]);
+            kj(['ok'=>true, 'error'=>'', 'queue'=>$qState(), 'sung'=>(object)$qSung(), 'fair'=>kar_q_fair_on($db), 'short'=>!empty(kar_cfg()['intro_short']), 'party'=>kar_q_party_info($db)]);
         } catch (Throwable $qe) {
-            kj(['ok'=>false, 'error'=>$qe->getMessage(), 'queue'=>$qState(), 'sung'=>(object)$qSung(), 'fair'=>kar_q_fair_on($db), 'party'=>kar_q_party_info($db)]);
+            kj(['ok'=>false, 'error'=>$qe->getMessage(), 'queue'=>$qState(), 'sung'=>(object)$qSung(), 'fair'=>kar_q_fair_on($db), 'short'=>!empty(kar_cfg()['intro_short']), 'party'=>kar_q_party_info($db)]);
         }
     }
 

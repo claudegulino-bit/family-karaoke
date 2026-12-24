@@ -600,6 +600,45 @@ if ($KAR_LOCAL) {
   #kar-fairbox span::after { content:'Fairness: OFF'; }
   #kar-fairbox input:checked + span::after { content:'Fairness: ON'; }
   #kar-fairbox:has(input:checked) { background:#166534; border-color:#4ade80; color:#fff; }
+  #kar-autobox { display:inline-flex; align-items:center; gap:7px; cursor:pointer; font-size:13px; font-weight:800; padding:5px 12px; border-radius:8px; border:1px solid #64748b; color:#cbd5e1; }
+  #kar-autobox input { width:16px; height:16px; margin:0; cursor:pointer; accent-color:#16a34a; }
+  #kar-shortbox { display:inline-flex; align-items:center; gap:7px; cursor:pointer; font-size:13px; font-weight:800; padding:5px 12px; border-radius:8px; border:1px solid #64748b; color:#cbd5e1; }
+  #kar-shortbox input { width:16px; height:16px; margin:0; cursor:pointer; accent-color:#16a34a; }
+  #kar-shortbox span::after { content:'Intro: Full'; }
+  #kar-shortbox input:checked + span::after { content:'Intro: Short'; }
+  #kar-shortbox:has(input:checked) { background:#166534; border-color:#4ade80; color:#fff; }
+  /* Four identical setting buttons in one row (2026-12-23), state told by ON / OFF; Next singer alone at the bottom in green. */
+  #kar-q-tools { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:6px; margin-bottom:5px; }
+  #kar-q-panel .kar-q-plain { font-family:inherit; background:none; border:1px solid #475569; color:#cbd5e1; cursor:pointer; font-size:13px; font-weight:700; padding:5px 14px; border-radius:8px; }
+  #kar-q-panel #kar-q-tools > label, #kar-q-panel #kar-q-tools > button { box-sizing:border-box; display:flex; align-items:center; justify-content:center; text-align:center; min-height:42px; margin:0; padding:2px 3px; background:none; border:1px solid #475569; color:#cbd5e1; border-radius:8px; font-size:13px; font-weight:700; line-height:1.25; white-space:pre-line; }
+  #kar-q-panel #kar-q-tools > label:has(input:checked) { background:none; border-color:#475569; color:#cbd5e1; }
+  /* Trial (2026-12-23): grey column, settings in soft grey boxes with gold words. */
+  #kar-q-panel { background:#2c3342 !important; }
+  #kar-q-panel #kar-q-tools > label, #kar-q-panel #kar-q-tools > button, #kar-q-panel #kar-q-tools > label:has(input:checked) { border:1px solid #6b768c !important; background:#475066 !important; color:#D2AD6C !important; font-size:12px; min-height:46px; }
+  #kar-q-panel #kar-q-tools > label:hover, #kar-q-panel #kar-q-tools > button:hover { background:#525c74 !important; }
+  #kar-q-panel button.kar-q-plain { border:none; background:none; color:#D2AD6C; font-size:11.5px; padding:3px 0; }
+  /* the state sits on its own line and lights up when on */
+  #kar-q-panel #kar-q-tools > label > span { display:flex; flex-direction:column; align-items:center; }
+  #kar-q-panel #kar-q-tools #kar-fairbox span::before { content:'Fairness'; }
+  #kar-q-panel #kar-q-tools #kar-fairbox span::after { content:'OFF'; }
+  #kar-q-panel #kar-q-tools #kar-fairbox input:checked + span::after { content:'ON'; color:#4ade80; font-weight:900; font-size:14px; text-shadow:none; }
+  #kar-q-panel #kar-q-tools #kar-autobox span::before { content:'Auto next'; }
+  #kar-q-panel #kar-q-tools #kar-autobox span::after { content:'OFF'; }
+  #kar-q-panel #kar-q-tools #kar-autobox input:checked + span::after { content:'ON'; color:#4ade80; font-weight:900; font-size:14px; text-shadow:none; }
+  #kar-q-panel #kar-q-tools #kar-shortbox span::before { content:'Intro'; }
+  #kar-q-panel #kar-q-tools #kar-shortbox span::after { content:'Full'; }
+  #kar-q-panel #kar-q-tools #kar-shortbox input:checked + span::after { content:'Short'; color:#4ade80; font-weight:900; font-size:14px; text-shadow:none; }
+  #kar-q-next { font-family:inherit; background:#166534; border:1px solid #16a34a; color:#fff; cursor:pointer; font-size:14px; font-weight:800; padding:7px 22px; border-radius:8px; }
+  #kar-q-tools > label > input { display:none; }
+  #kar-q-tools #kar-fairbox span::after { content:'Fairness\A OFF'; }
+  #kar-q-tools #kar-fairbox input:checked + span::after { content:'Fairness\A ON'; }
+  #kar-q-tools #kar-autobox span::after { content:'Auto next\A OFF'; }
+  #kar-q-tools #kar-autobox input:checked + span::after { content:'Auto next\A ON'; }
+  #kar-q-tools #kar-shortbox span::after { content:'Intro\A Full'; }
+  #kar-q-tools #kar-shortbox input:checked + span::after { content:'Intro\A Short'; }
+  #kar-autobox span::after { content:'Auto next: OFF'; }
+  #kar-autobox input:checked + span::after { content:'Auto next: ON'; }
+  #kar-autobox:has(input:checked) { background:#166534; border-color:#4ade80; color:#fff; }
   .kar-qside #kar-list, .kar-qside #kar-heads, .kar-qside #kar-bands { overflow-x:hidden; }
   .kar-qside .kar-q-row { padding:3px 2px !important; gap:7px !important; white-space:nowrap; }
   .kar-qside .kar-q-song { flex:1 1 0; min-width:0; overflow:hidden; text-overflow:ellipsis; }
@@ -1598,6 +1637,8 @@ if ($KAR_LOCAL) {
           <div class="kar-gs-body" style="display:grid;gap:9px">        <div><b style="color:#D2AD6C">Add a singer to the queue</b> — pick the singer from the <b>Singer:</b> dropdown at the top, then click <b style="color:#fcd34d">＋ Queue</b> next to the song. It joins the queue with its pitch shown on its row, and the button turns into a green <b style="color:#4ade80">In Queue</b>.</div>
         <div><b style="color:#D2AD6C">Start the next singer</b> — press <b style="color:#6ee7b7">▶ Next singer</b>. The singer is announced, their song plays, and the queue moves on by itself.</div>
         <div><b style="color:#D2AD6C">Fairness</b> — the <b style="color:#4ade80">Fairness: ON / OFF</b> button. When it is on, every singer performs once before anyone performs twice, twice before anyone performs a third time, and so on. Switching it on also re-sorts the songs already waiting.</div>
+        <div><b style="color:#D2AD6C">Auto next</b> — the <b style="color:#4ade80">Auto next: ON / OFF</b> button. When it is on, the next singer starts by itself 15 seconds after a song ends. <b>Hold</b> waits for you; <b>Start now</b> skips the wait. Press <b>Next singer</b> for the first song, and keep this page open.</div>
+        <div><b style="color:#D2AD6C">Intro: Full / Short</b> — <b>Short</b> starts the song as soon as the announcement ends, with no applause after it. The spoken words stay the same.</div>
         <div><b style="color:#D2AD6C">Overriding the schedule</b> — <b>↑ ↓</b> move a person up or down, and the <span style="display:inline-block;border:1px solid #7f1d1d;color:#f87171;font-weight:800;border-radius:5px;padding:0 7px;line-height:1.6">✕</span> beside a name removes that entry. <b>Clear the queue</b> removes every entry and keeps tonight's counts.</div>
         <div><b style="color:#D2AD6C">New party</b> — starts fresh: it empties the queue and resets everyone's counts. Songs, pitches and singers stay.</div>
           </div>
@@ -2065,30 +2106,47 @@ if ($KAR_LOCAL) {
     <p style="margin:10px 0 0;color:#64748b;font-size:11.5px">List updated <?= h($_kjGen ?: 'unknown') ?> from the Google Drive song folders on the Mac · how everything works is under <b style="color:#94a3b8">📖 Guide</b> at the top.</p>
     </div>
     <div id="kar-q-panel" style="display:none;margin-top:6px;background:#121620;border:1px solid rgba(210,173,108,.35);border-radius:10px;padding:6px 14px 10px">
-      <!-- ONE row at the top (2026-10-04, "we're wasting a little bit of space on top ... the Next singer button could be raised also"): the title, ▶ Next singer and its options on the left,
-           Clear / Close / help on the right. Used to be two rows with a tall help icon. -->
-      <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:4px">
-        <span style="font-size:13.5px;font-weight:800;color:#D2AD6C">🎶 Singing Queue</span>
-        <button type="button" onclick="karQNext()" id="kar-q-next" style="font-family:inherit;background:#166534;border:1px solid #16a34a;color:#fff;cursor:pointer;font-size:14px;font-weight:800;padding:6px 16px;border-radius:8px">▶ Next singer</button>
-        <select id="kar-q-player" onchange="try{localStorage.setItem('kar_q_player',this.value)}catch(e){}" title="Which player the Next-singer button uses" style="font-family:inherit;background:#1e293b;border:1px solid #334155;color:#94a3b8;font-size:12.5px;font-weight:700;padding:6px 10px;border-radius:8px">
-          <option value="qmidi">plays in QMidi</option>
-          <option value="mpv">plays in casAI player</option>
-        </select>
+      <!-- The top of the column (2026-12-23): the title centred and large, ▶ Next singer under it, then the four settings lined up in one row of small equal buttons. -->
+      <div style="position:relative;display:flex;justify-content:center;align-items:center;min-height:32px;margin-bottom:6px">
+        <span style="position:relative;font-size:19px;font-weight:800;color:#D2AD6C;white-space:nowrap">Singing Queue<button type="button" onclick="karPanelClose()" title="Close this panel (or press Esc)" style="position:absolute;left:calc(100% + 12px);top:50%;transform:translateY(-50%);width:26px;height:26px;font-family:inherit;background:#475066;border:1px solid #cbd5e1;color:#fff;cursor:pointer;font-size:14px;font-weight:800;line-height:1;padding:0;border-radius:7px">✕</button></span>
+        <span style="position:absolute;right:0;top:50%;transform:translateY(-50%);display:flex;align-items:center;gap:4px">
+        
+        <button type="button" id="kar-helpbtn-q" onclick="karHelpToggle('q')" class="kar-helpbtn" style="margin-left:0" title="Show or hide how this panel works — your choice is remembered on this computer"><span class="kar-helpico kar-helpico-big" style="width:24px!important;height:22px!important"></span></button>
+        </span>
+      </div>
+      <div id="kar-q-tools">
+        <button type="button" onclick="karQNewParty(this)" title="Start from scratch: empties the queue and sets everyone's song count back to zero." style="font-family:inherit;background:none;color:#cbd5e1;cursor:pointer">New
+party</button>
         <label id="kar-fairbox" title="With this on, every new request is placed so everyone sings one song before anyone sings a second (counting only the last 12 hours). The queue below shows the real order and Next singer always plays the top one. You can still move any request up or down.">
           <input type="checkbox" id="kar-q-fair" onchange="karQFairSet(this.checked)">
           <span></span>
         </label>
-
-        <button type="button" onclick="karQNewParty(this)" title="Start from scratch: empties the queue and sets everyone's song count back to zero." style="font-family:inherit;background:none;border:1px solid #334155;color:#cbd5e1;cursor:pointer;font-size:12px;font-weight:600;padding:5px 12px;border-radius:8px">&#127881; New party</button>
-        <button type="button" onclick="karQClear(this)" style="margin-left:auto;font-family:inherit;background:none;border:1px solid #334155;color:#94a3b8;cursor:pointer;font-size:12px;font-weight:600;padding:5px 12px;border-radius:8px">Clear the queue</button>
-        <button type="button" onclick="karPanelClose()" title="Close this panel (or press Esc)" style="font-family:inherit;background:none;border:1px solid #334155;color:#94a3b8;cursor:pointer;font-size:12px;font-weight:600;padding:5px 12px;border-radius:8px">✕ Close</button>
-        <button type="button" id="kar-helpbtn-q" onclick="karHelpToggle('q')" class="kar-helpbtn" style="margin-left:0" title="Show or hide how this panel works — your choice is remembered on this computer"><span class="kar-helpico kar-helpico-big" style="width:30px!important;height:27px!important"></span></button>
+        <label id="kar-autobox" title="With this on, when a song ends the next singer starts by itself after a 15-second countdown, with a Hold button. Uses casAI's player; keep this page open.">
+          <input type="checkbox" id="kar-q-auto" onchange="karQAutoSet(this.checked)">
+          <span></span>
+        </label>
+        <label id="kar-shortbox" title="Short starts the song as soon as the announcement ends, with no applause after it. The words spoken stay the same.">
+          <input type="checkbox" id="kar-q-short" onchange="karQShortSet(this.checked)">
+          <span></span>
+        </label>
+        
+      </div>
+      <div style="display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:6px;margin:9px 0 5px">
+        <span></span>
+        <button type="button" onclick="karQNext()" id="kar-q-next">▶ Next singer</button>
+        <button type="button" onclick="karQClear(this)" class="kar-q-plain" style="justify-self:end;white-space:nowrap">Clear the queue</button>
       </div>
       <div id="kar-help-q" class="kar-help" style="display:none"><button type="button" onclick="karHelpToggle('q')" title="Close" style="float:right;margin:-2px -4px 0 8px;font-family:inherit;background:none;border:none;color:#94a3b8;cursor:pointer;font-size:14px;font-weight:700;line-height:1">✕</button>
 
       </div>
       <div id="kar-q-now" style="display:none;margin-top:6px;color:#D2AD6C;font-size:13.5px;font-weight:700"></div>
       <div id="kar-q-list" style="margin-top:4px"></div>
+      <div style="display:flex;justify-content:center;margin-top:6px">
+        <select id="kar-q-player" onchange="try{localStorage.setItem('kar_q_player',this.value)}catch(e){}" title="Which player the Next-singer button uses" style="font-family:inherit;background:#1e293b;border:1px solid #334155;color:#94a3b8;font-size:12.5px;font-weight:700;padding:6px 10px;border-radius:8px">
+          <option value="qmidi">plays in QMidi</option>
+          <option value="mpv">plays in casAI player</option>
+        </select>
+      </div>
     </div>
     </div>
     <script>
@@ -3075,16 +3133,27 @@ if ($KAR_LOCAL) {
         // Nothing to slow down or speed up until a song is playing — say so by greying it,
         // rather than letting the handle move and report a speed that is not happening.
         karTempoEnable(false);
+        karNowTitle();
         return;
       }
       karTempoEnable(true);
       sng.style.color = '#e2e8f0'; sng.style.fontStyle = 'normal';
-      sng.textContent = karNowPlaying.replace(/\.[a-z0-9]{2,4}$/i,'');
+      karNowTitle();
       document.getElementById('kar-now-player').textContent = karNowPlayingPlayer === 'mpv' ? '· casAI player' : '· QMidi';
       var _nb = document.getElementById('kar-now-score'); if (_nb) { var _sh = karScoreHtml(karNowPlaying); _nb.innerHTML = _sh ? '<span style="color:#b8a06a;font-size:10px;font-weight:800;letter-spacing:.10em;text-transform:uppercase;margin-right:6px">Quality</span>' + _sh : ''; _nb.setAttribute('data-song', karNowPlaying); }
       var _sb = document.getElementById('kar-live-save'); if (_sb) { _sb.disabled = false; _sb.style.opacity = '1'; _sb.textContent = 'Save'; }
       document.getElementById('kar-live-val').textContent = (karLivePitch > 0 ? '+' : '') + karLivePitch;
           try { karFitList(); } catch(e){}
+    }
+    // Song name in the Now playing bar, with who is singing it when it came from the queue.
+    function karNowTitle(){
+      var el = document.getElementById('kar-now-song'); if (!el) return;
+      var sing = ((typeof karQ !== 'undefined' && karQ) || []).filter(function(e){ return e.status === 'Singing'; })[0];
+      var bare = function(f){ return f.replace(/\.[a-z0-9]{2,4}$/i,''); };
+      if (karNowPlaying) el.textContent = (sing && sing.song === karNowPlaying ? sing.singer + ' \u2014 ' : '') + bare(karNowPlaying);
+      else el.textContent = sing ? sing.singer + ' \u2014 ' + bare(sing.song) : 'nothing yet \u2014 press \u25B6 Play on a song';
+      var live = !!(karNowPlaying || sing);
+      el.style.color = live ? '#e2e8f0' : '#64748b'; el.style.fontStyle = live ? 'normal' : 'italic';
     }
     var karLiveTempo = 100;
     // The Now Playing bar (with the Live pitch and Tempo controls) is page memory — without
@@ -3291,12 +3360,15 @@ if ($KAR_LOCAL) {
           // "nothing playing" only counts once the Mac has reported THIS song at least once,
           // and never inside the first 15 s after a play was sent; then three quiet reads in a
           // row = the song ended or the window was closed.
-          if (!karNowArmed || Date.now() - karNowSentAt < 15000) return;
+          // A song the Mac never started (window closed during the introduction) never arms, so
+          // after 3 minutes (longer than any introduction) quiet reads count anyway.
+          if (Date.now() - karNowSentAt < (karNowArmed ? 15000 : 180000)) return;
           if (++karNowGone >= 3) { if (karRun) karRunStop('The player was closed, so the list has stopped.'); karNowPlaying = null; karNowSave(); karNowBar(); karPauseLabel(false); var l = document.getElementById('kar-list'); var t = l.scrollTop; karRender(); l.scrollTop = t; }
           return;
         }
         karNowGone = 0; karNowArmed = true;
         karRunWatch(st);
+        karQWatch(st);
         karNowDur = st.dur || 0;
         var pr = document.getElementById('kar-prog'); pr.style.display = 'flex';
         document.getElementById('kar-time-dur').textContent = karFmt(karNowDur);
@@ -3670,6 +3742,7 @@ if ($KAR_LOCAL) {
           // state, which also brings a guest-reset pitch box back to the saved pitch;
           // scroll position is preserved.
           if (karRun) karRunStop();                 // playing a song by hand ends a whole-list run
+          karQCurSet(null); karQAutoCancel();
           karNowPlaying = song; karNowStarted();
           karNowPlayingPlayer = player;
           karLivePitch = pitch;
@@ -4864,6 +4937,8 @@ function karPickFolder(){
     function karQPost(fd){
       return fetch(KAR_API, {method:'POST', body: fd}).then(function(r){ return r.json(); }).then(function(d){
         if (d.queue) { karQ = d.queue; karQSung = d.sung || {}; karQRender(); }
+        if (d.party) karQPartyPaint(d.party.at);
+        if (typeof d.short !== 'undefined') { var sb = document.getElementById('kar-q-short'); if (sb) sb.checked = !!d.short; }
         if (typeof d.fair !== 'undefined') { var fb = document.getElementById('kar-q-fair'); if (fb && fb.checked !== !!d.fair) fb.checked = !!d.fair; }
         return d;
       });
@@ -4892,19 +4967,12 @@ function karPickFolder(){
       }
     }
     function karQRender(){
+      karNowTitle();
       setTimeout(karQMark, 0);
       var waiting = karQ.filter(function(e){ return e.status === 'Waiting'; });
       var singing = karQ.filter(function(e){ return e.status === 'Singing'; })[0];
       var cnt = document.getElementById('kar-q-count');
       if (cnt) cnt.textContent = waiting.length;
-      var nowEl = document.getElementById('kar-q-now');
-      if (nowEl) {
-        if (singing) {
-          nowEl.style.display = '';
-          nowEl.textContent = '🎤 Now singing: ' + singing.singer + ' — '
-            + singing.song.replace(/\.[a-z0-9]{2,4}$/i,'') + '  (' + (singing.pitch > 0 ? '+' : '') + singing.pitch + ')';
-        } else nowEl.style.display = 'none';
-      }
       var out = [];
       for (var i = 0; i < waiting.length; i++) {
         var e = waiting[i];
@@ -4934,6 +5002,14 @@ function karPickFolder(){
       var fd = new FormData(); fd.append('form_type', 'karaoke_q_fair'); fd.append('on', on ? '1' : '0');
       karQPost(fd).catch(function(){ alert('Network error — the fairness switch was not saved.'); });
     }
+    function karQPartyPaint(at){
+      var b = document.querySelector('#kar-q-tools > button'); if (!b) return;
+      b.innerHTML = at ? '<span style="display:flex;flex-direction:column;align-items:center"><span>New party</span><span style="margin-top:5px;font-size:10.5px;font-weight:600;color:#e2e8f0;white-space:nowrap;letter-spacing:-.3px">Started ' + karEsc(at.replace(/\s*[AP]M$/i, '')) + '</span></span>' : 'New\nparty';
+    }
+    function karQShortSet(on){
+      var fd = new FormData(); fd.append('form_type', 'karaoke_q_short'); fd.append('on', on ? '1' : '0');
+      karQPost(fd).catch(function(){ alert('Network error — the intro length was not saved.'); });
+    }
     function karQNext(){
       // Fairness on: re-sequence what is waiting right now (guests may have added since the last refresh), THEN play the top.
       var fb = document.getElementById('kar-q-fair');
@@ -4948,7 +5024,8 @@ function karPickFolder(){
       // The queue IS the order (the owner, 2026-10-16): Next singer plays the top request. Scheduling fairness no longer
       // picks someone else here - it re-sequences the list you can see (on each add, or when fairness is switched on), and you can still move any request.
       var pick = waiting[0];
-      var player = document.getElementById('kar-q-player').value === 'mpv' ? 'mpv' : 'qmidi';
+      var player = document.getElementById('kar-q-player').value === 'mpv' || karQAutoOn() ? 'mpv' : 'qmidi';   // only casAI's player can say when a song has ended
+      karQAutoCancel();
       var fd = new FormData();
       fd.append('form_type', 'karaoke_q_play'); fd.append('mac', karMac());
       fd.append('id', String(pick.id));
@@ -4956,6 +5033,8 @@ function karPickFolder(){
       karQPost(fd).then(function(d){
         if (!d.ok) { alert('Could not start the next singer' + (d.error ? ': ' + d.error : '') + '.'); return; }
         karNowPlaying = pick.song; karNowStarted();
+        karQRender();
+        karQCurSet({ song: pick.song, seen: false });
         karNowPlayingPlayer = player;
         karLivePitch = pick.pitch;
         karLiveTempo = 100;
@@ -4967,6 +5046,54 @@ function karPickFolder(){
         karRender();
         listEl.scrollTop = st;
       }).catch(function(){ alert('Network error — the play was not sent.'); });
+    }
+    // AUTO NEXT (2026-12-23, asked for a long party queue): when the song Next singer started reaches its end, count down and call the next one.
+    var karQAuto = null;                                  // {timer, until, song} while counting down
+    function karQAutoOn(){ var c = document.getElementById('kar-q-auto'); return !!(c && c.checked); }
+    function karQAutoSet(on){ try { localStorage.setItem('kar_q_auto', on ? '1' : '0'); } catch(e){} if (!on) karQAutoCancel(); }
+    window.addEventListener('load', function(){ try { var c = document.getElementById('kar-q-auto'); if (c) c.checked = localStorage.getItem('kar_q_auto') === '1'; } catch(e){} });
+    // Kept per window, so it survives a refresh and two open windows cannot both advance.
+    function karQCurGet(){ try { return JSON.parse(sessionStorage.getItem('kar_q_cur') || 'null'); } catch(e){ return null; } }
+    function karQCurSet(v){ try { if (v) sessionStorage.setItem('kar_q_cur', JSON.stringify(v)); else sessionStorage.removeItem('kar_q_cur'); } catch(e){} }
+    function karQWatch(st){
+      var cur = karQCurGet(); if (!cur || st.file !== cur.song || !(st.dur > 0)) return;
+      if (st.pos < st.dur - 5) {                          // really playing (not the last frame of an earlier go at the same song)
+        if (!cur.seen) { cur.seen = true; karQCurSet(cur); }
+        karQAutoCancel(); return;
+      }
+      if (karQAuto || karRun || !karQAutoOn() || !cur.seen) return;
+      if (st.pos >= st.dur - 1.2 && st.paused) karQAutoStart(cur.song);
+    }
+    function karQAutoCancel(){
+      if (karQAuto) { clearInterval(karQAuto.timer); karQAuto = null; }
+      var b = document.getElementById('kar-q-autobar'); if (b) b.parentNode.removeChild(b);
+    }
+    function karQAutoStart(song){
+      var run = karQAuto = { until: Date.now() + 15000, song: song, timer: 0 };
+      karQCurSet(null);                                   // one countdown per song
+      var fd = new FormData(); fd.append('form_type', 'karaoke_q_state');
+      karQPost(fd).catch(function(){}).then(function(){
+        if (karQAuto !== run) return;
+        var next = karQ.filter(function(e){ return e.status === 'Waiting'; })[0];
+        if (!next) { karQAuto = null; return; }
+        var b = document.createElement('div');
+        b.id = 'kar-q-autobar';
+        b.style.cssText = 'position:fixed;z-index:65;left:50%;bottom:24px;transform:translateX(-50%);box-sizing:border-box;max-width:92vw;background:#1c2331;border:2px solid #4ade80;border-radius:12px;padding:12px 18px;box-shadow:0 8px 30px rgba(0,0,0,.7);display:flex;align-items:center;gap:14px;flex-wrap:wrap;justify-content:center';
+        b.innerHTML = '<span style="color:#e2e8f0;font-size:15px;font-weight:700">Next: <span style="color:#D2AD6C">' + karEsc(next.singer) + '</span> \u2014 ' + karEsc(next.song.replace(/\.[a-z0-9]{2,4}$/i,'')) + ' \u2014 in <span id="kar-q-autosec">15</span> s</span>'
+          + '<button type="button" style="font-family:inherit;background:#166534;border:1px solid #16a34a;color:#fff;cursor:pointer;font-size:14px;font-weight:800;padding:6px 16px;border-radius:8px">Start now</button>'
+          + '<button type="button" style="font-family:inherit;background:none;border:1px solid #fcd34d;color:#fcd34d;cursor:pointer;font-size:14px;font-weight:800;padding:6px 16px;border-radius:8px">Hold</button>';
+        var bs = b.querySelectorAll('button');
+        bs[0].onclick = function(){ karQAutoCancel(); karQNext(); };
+        bs[1].onclick = function(){ karQAutoCancel(); karToast('Held. Press Next singer when ready.', true); };
+        document.body.appendChild(b);
+        run.until = Date.now() + 15000;
+        run.timer = setInterval(function(){
+          if (karNowPlaying !== run.song) { karQAutoCancel(); return; }   // stopped, window closed, or another song by hand
+          var left = Math.ceil((run.until - Date.now()) / 1000);
+          if (left <= 0) { karQAutoCancel(); karQNext(); return; }
+          var el = document.getElementById('kar-q-autosec'); if (el) el.textContent = left;
+        }, 250);
+      });
     }
     // The question opens right beside the button (the owner, 2026-12-23): the browser's own box appeared far away at the top of the screen.
     function karQClearHide(){ var p = document.getElementById('kar-qclear-pop'); if (p) p.parentNode.removeChild(p); }

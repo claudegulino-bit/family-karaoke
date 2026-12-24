@@ -127,7 +127,9 @@ if ($job === 'announce') {
 
         // Time already spent building counts towards the reading pause, so a cached
         // announcement still gets its full beat and a slow one does not wait twice.
-        $left = KAR_MC_LEAD_IN - $spent;
+        // Intro: Short (2026-12-23) halves the pause before the voice and drops the applause after it; the spoken words stay the same.
+        $half = !empty(kar_cfg()['intro_short']) ? 0.5 : 1.0;
+        $left = KAR_MC_LEAD_IN * $half - $spent;
         if ($left > 0) usleep((int)($left * 1000000));
 
         // Sound-only applause needs a separate player, and needs looping — a raw recording is
@@ -150,15 +152,16 @@ if ($job === 'announce') {
         $kill($soft);
 
         // And now the room lets go, while they stand, cross the floor and take the microphone.
-        if ($crowd) kar_mpv_send(['set_property', 'volume', 100]);
-        $loud = $sound ? $play($loop, 1.0) : 0;
+        if ($crowd && $half >= 1) kar_mpv_send(['set_property', 'volume', 100]);
+        $loud = ($sound && $half >= 1) ? $play($loop, 1.0) : 0;
         // An intro plays ONCE: the walk-up lasts as long as the intro has left, so the song
         // starts as it ends (never less than 3 s, never more than the usual walk-up).
-        $walk = KAR_MC_WALK_UP;
+        $walk = KAR_MC_WALK_UP * $half;
         if (!empty($spec['intro'])) {
             $dur = kar_mpv_get('duration'); $pos = kar_mpv_get('time-pos');
-            if (is_numeric($dur) && is_numeric($pos)) $walk = max(3.0, min(KAR_MC_WALK_UP, (float)$dur - (float)$pos));
+            if (is_numeric($dur) && is_numeric($pos)) $walk = max(3.0, min(KAR_MC_WALK_UP * $half, (float)$dur - (float)$pos));
         }
+        if ($half < 1) $walk = 0.3;
         usleep((int)($walk * 1000000));
         $kill($loud);
 
