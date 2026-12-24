@@ -2784,7 +2784,9 @@ function kar_pitch_map_by_singer(PDO $db): array {
  */
 function kar_new_downloads(PDO $db, array $catalog): array {
     $new = []; $dup = [];
-    $cut = kar_ago(5, 'days');   // 5 days (the owner, 2026-09-30: a weekend's songs are gone by the next weekend). Was 7, then 30 from 2026-09-07.
+    // A song stays on the bench until he presses Checked (the owner, 2026-12-24: "leave it there until we check it"; was 5 days).
+    // The fixed start date is what was on the bench that day, so no Mac suddenly gets its whole download history back.
+    $cut = "'2026-12-19'";
     $set = array_flip($catalog);
     $redo = [];
     try {

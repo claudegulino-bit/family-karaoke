@@ -1015,6 +1015,8 @@ if ($KAR_LOCAL) {
   // casAI edition only; the standalone Macs have no scores yet, so the badge simply does not appear there.
   $_kjScores = [];
   if (!$KAR_LOCAL && is_file('/var/www/your-server/karaoke_scores.json')) { $_sc = json_decode((string)file_get_contents('/var/www/your-server/karaoke_scores.json'), true); if (is_array($_sc)) $_kjScores = $_sc; }
+  $_kjAsked = [];
+  if (!$KAR_LOCAL && $pdo) { try { foreach ($pdo->query("SELECT DISTINCT filename FROM karaoke_song_health WHERE status='Replace'") as $_r) $_kjAsked[$_r['filename']] = 1; } catch (Throwable $e) { } }
   // A Mac's own Cantoria: the published update carries song_scores.json keyed by a one-way fingerprint of each file name (no titles). Hash this Mac's own songs and look them up.
   if ($KAR_LOCAL && is_file(__DIR__ . '/song_scores.json')) {
       $_hs = json_decode((string)file_get_contents(__DIR__ . '/song_scores.json'), true);
@@ -1030,7 +1032,7 @@ if ($KAR_LOCAL) {
   // the shared default above — only meaningful on a singer's own list, never on Song Database
   // or New Songs, which have no singer to personalize for.
   $_kjPitchBy = $pdo ? kar_pitch_map_by_singer($pdo) : [];
-  // 🆕 New — everything downloaded in the last 5 days (was 30 until 2026-09-30), newest first (the owner, 2026-09-07:
+  // 🆕 New — every new download until he presses Checked (2026-12-24), newest first (the owner, 2026-09-07:
   // "you don't remember what you downloaded last night... a temporary place, a simple click"),
   // each with the duplicate finding made at download time so the review list can still flag
   // it days later.
@@ -1176,7 +1178,7 @@ if ($KAR_LOCAL) {
            songs you play. Colours come from CSS on .kar-chip, NEVER inline from karSwitch. -->
       <div id="kar-listbar" style="flex:0 0 auto;display:flex;align-items:center;gap:7px">
         <button type="button" id="kar-chip-db" class="kar-chip kar-on" onclick="karSwitch('db',this)" title="Every song in the library"><svg class="kar-vinyl" viewBox="0 0 24 24" width="17" height="17" aria-hidden="true" style="flex:0 0 auto"><circle cx="12" cy="12" r="10.5" fill="#111"/><circle cx="12" cy="12" r="8" fill="none" stroke="#4b5563" stroke-width=".8"/><circle cx="12" cy="12" r="5.8" fill="none" stroke="#4b5563" stroke-width=".8"/><circle cx="12" cy="12" r="3.6" fill="#6ee7b7"/><circle cx="12" cy="12" r="1" fill="#111"/><path d="M6 7.5 A7.5 7.5 0 0 1 12 4.5" stroke="#fff" stroke-opacity=".35" stroke-width="1.2" fill="none"/></svg>Song Database <span id="kar-db-count" class="kar-cnt"><?= count($_kjDb) ?></span></button>
-        <button id="kar-chip-new" type="button" class="kar-chip" onclick="karSwitch('new',this)" title="Everything downloaded in the last 5 days, newest first"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="flex:0 0 auto"><path d="M12 1.5l2.4 5.2 5.6.6-4.2 3.8 1.2 5.5L12 13.8l-5 2.8 1.2-5.5L4 7.3l5.6-.6z" fill="#FBBF24"/><path d="M19.5 15.5l.8 1.7 1.7.8-1.7.8-.8 1.7-.8-1.7-1.7-.8 1.7-.8z" fill="#FDE68A"/><path d="M4 17l.6 1.3 1.3.6-1.3.6L4 20.8l-.6-1.3-1.3-.6 1.3-.6z" fill="#FDE68A"/></svg>New Songs <span id="kar-new-count" class="kar-cnt"><?= count($_kjNew) ?></span></button>
+        <button id="kar-chip-new" type="button" class="kar-chip" onclick="karSwitch('new',this)" title="New downloads, newest first. A song stays until you press Checked"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="flex:0 0 auto"><path d="M12 1.5l2.4 5.2 5.6.6-4.2 3.8 1.2 5.5L12 13.8l-5 2.8 1.2-5.5L4 7.3l5.6-.6z" fill="#FBBF24"/><path d="M19.5 15.5l.8 1.7 1.7.8-1.7.8-.8 1.7-.8-1.7-1.7-.8 1.7-.8z" fill="#FDE68A"/><path d="M4 17l.6 1.3 1.3.6-1.3.6L4 20.8l-.6-1.3-1.3-.6 1.3-.6z" fill="#FDE68A"/></svg>New Songs <span id="kar-new-count" class="kar-cnt"><?= count($_kjNew) ?></span></button>
         <select id="kar-who" class="kar-chip" onchange="karWhoChange(this)" onmousedown="karWhoTouch()" title="Which singer&#39;s songs to show — the ones they know. Pick a name, or add a new person.">
           <?php foreach (array_keys($_kjBestBy) as $_kbp): ?>
           <option value="<?= h($_kbp) ?>"><?= h($_kbp) ?> &middot; <?= count($_kjBestBy[$_kbp]) ?></option>
@@ -1536,7 +1538,7 @@ if ($KAR_LOCAL) {
         <div class="kar-gs" id="kar-gs-sing" style="display:none">
           <h3 style="margin:0 0 8px;font-size:14.5px;font-weight:800;color:#D2AD6C">Play a song</h3>
           <ul style="margin:0;padding-left:20px">
-            <li><b>Choose a list.</b> The three boxes under <b>Songs and singers</b> select what the page shows: <b>Song Database</b> (everything), <b>New Songs</b> (added in the last 5 days) and <b>Singer:</b> (one person's songs — the dropdown chooses who). The one on a shaded background is the list currently on screen.</li>
+            <li><b>Choose a list.</b> The three boxes under <b>Songs and singers</b> select what the page shows: <b>Song Database</b> (everything), <b>New Songs</b> (new downloads not yet checked) and <b>Singer:</b> (one person's songs — the dropdown chooses who). The one on a shaded background is the list currently on screen.</li>
             <li><b>Search</b> — finds songs by title, artist or singer's name. On a singer's list it shows that singer's own matches first, then every other matching song in the whole database, so you never have to change lists to find something. Esc clears it.</li>
             <li><b>Seq Number</b> — the song's position in the list as currently displayed; the first song is always 1. A singer can request a song by number. Sorting the list or opening a Singer list renumbers it from 1.</li>
             <li><b>▶ Play</b> — plays the song on the Mac. On that Mac, <b>F</b> or a <b>double-click</b> switches full screen on and off; <b>Q</b> or the window's red <b>✕</b> closes the player.</li>
@@ -1620,7 +1622,7 @@ if ($KAR_LOCAL) {
 
           <h4 style="margin:16px 0 6px;font-size:13px;font-weight:800;color:#D2AD6C">New songs, renaming and removal</h4>
           <ul style="margin:0 0 10px;padding-left:20px">
-            <li><b>🆕 New Songs</b> lists every song added in the last 5 days. The <b>Duplicate</b> column flags a song that appears to match one already in the library.</li>
+            <li><b>🆕 New Songs</b> lists every new download until you press <b>✓ Checked</b>. The <b>Duplicate</b> column flags a song that appears to match one already in the library.</li>
             <li><b>Click a song's name</b> to rename it. The same box has <b>🗑 Delete file</b>: after asking, the file is moved to a Deleted folder, not destroyed, and can be restored. Deleting also takes it off every list.</li>
             <li>The <b>✕</b> beside A B C only takes the song off the selected singer's list. The song itself stays.</li>
           </ul>
@@ -1678,7 +1680,7 @@ if ($KAR_LOCAL) {
           <h4 style="margin:16px 0 6px;font-size:13px;font-weight:800;color:#D2AD6C">What happens after you choose</h4>
           <ul style="margin:0 0 10px;padding-left:20px">
             <li>Songs download <b>one at a time</b>, usually a minute or two each. Choose several and they queue up behind each other. You can carry on using Cantoria meanwhile.</li>
-            <li>A finished song lands under <b>🆕 New Songs</b> and stays there for 5 days. That is where you <b>rename</b> it, set its <b>key</b> and see the duplicate warning. It is not offered for playing the moment it arrives, so you can do those first.</li>
+            <li>A finished song lands under <b>🆕 New Songs</b> and stays there until you press <b>✓ Checked</b>. That is where you <b>rename</b> it, set its <b>key</b> and see the duplicate warning. It is not offered for playing the moment it arrives, so you can do those first.</li>
             <li>If a download fails, the purple strip under the buttons says so, with the reason. A song that never arrived can never appear under New Songs, so that strip is the only place you would find out.</li>
             <li>Songs requested from guests' phones are downloaded the same way, automatically.</li>
           </ul>
@@ -2164,6 +2166,25 @@ party</button>
     var KAR_PITCH = <?= json_encode((object)$_kjPitch, JSON_UNESCAPED_UNICODE) ?>;
     // Song quality: name -> [speed, pitch, sound, speedIsFirm, short reasons]. Each out of 10; null = could not be measured. (the owner, 2026-10-05)
     var KAR_SCORES = <?= json_encode((object)$_kjScores, JSON_UNESCAPED_UNICODE) ?>;
+    var KAR_ASKED = <?= json_encode((object)$_kjAsked, JSON_UNESCAPED_UNICODE) ?>;
+    // 🆕 New Songs: any score below 8 gets a "Find a better one" button (the owner, 2026-12-24). It only asks; he still chooses before anything is swapped.
+    function karBetterHtml(full){
+      var sc = karScoreOf(full);
+      if (KAR_LOCAL || !sc || ![sc[0], sc[1], sc[2]].some(function(v){ return v !== null && v < 8; })) return '';
+      if (KAR_ASKED[full]) return ' <a class="kar-asked" href="/song_health.php?r=REPLACE" target="_blank" rel="noopener" style="margin-left:10px;font-size:12px;font-weight:700;color:#f3d9a4">Asked &mdash; see the choices</a>';
+      return ' <button type="button" class="kar-better" data-song="' + karEscA(full) + '" style="margin-left:10px;font-family:inherit;cursor:pointer;background:#3b3324;border:1px solid #D2AD6C;color:#f3d9a4;font-weight:700;font-size:12px;padding:3px 11px;border-radius:999px">Find a better one</button>';
+    }
+    document.addEventListener('click', function(e){
+      if (!e.target.closest) return;
+      if (e.target.closest('.kar-asked')) { e.stopPropagation(); return; }
+      var b = e.target.closest('.kar-better'); if (!b) return;
+      e.stopPropagation(); e.preventDefault(); b.disabled = true; b.textContent = 'Asking…';
+      var full = b.getAttribute('data-song'), fd = new FormData(); fd.append('form_type', 'karaoke_find_better'); fd.append('song', full);
+      fetch(KAR_API, {method:'POST', body: fd}).then(function(r){ return r.json(); }).then(function(j){
+        if (!j.ok) { b.disabled = false; b.textContent = 'Find a better one'; karToast('Not asked: ' + (j.error || 'unknown')); return; }
+        KAR_ASKED[full] = 1; karRender(); karToast('Asked. The choices appear in about 10 minutes, if your laptop is on.');
+      }).catch(function(){ b.disabled = false; b.textContent = 'Find a better one'; karToast('Could not reach the server.'); });
+    }, true);
     function karScoreOf(full){ var raw = String(full || ''), k = raw.normalize('NFC'); return KAR_SCORES[k] || KAR_SCORES[raw] || KAR_SCORES[k.replace(/\.[a-z0-9]{2,4}$/i, '') + '.mp4'] || null; }
     function karScoreCol(v){ return v === null || v === undefined ? '#64748b' : (v < 6 ? '#f87171' : (v < 8 ? '#fbbf24' : '#6ee7b7')); }
     // 10 · 7 · 10  (speed · pitch · sound). Amber under 8, red under 6. "10*" = speed not compared with a YouTube original.
@@ -2983,7 +3004,7 @@ party</button>
           + 'style="flex:0 0 auto;width:460px;word-break:break-word;font-size:13px;cursor:text;color:' + (playing ? '#D2AD6C;font-weight:700' : '#e2e8f0') + '">' + karEsc(name)
           // 🆕 New also shows the three quality scores under the name (the owner, 2026-12-24: "we want to see the scores"). New Songs only - no score columns in the other lists. A click explains them (.kar-score).
           + (karView === 'new' ? (karScoreOf(full)
-              ? '<div><span class="kar-score" data-song="' + karEscA(full) + '" title="Quality out of 10: speed, pitch, sound. Click to see why." style="cursor:pointer;font-size:12.5px;color:#94a3b8">Quality&nbsp; ' + karScoreHtml(full) + '</span></div>'
+              ? '<div><span class="kar-score" data-song="' + karEscA(full) + '" title="Quality out of 10: speed, pitch, sound. Click to see why." style="cursor:pointer;font-size:12.5px;color:#94a3b8">Quality&nbsp; ' + karScoreHtml(full) + '</span>' + karBetterHtml(full) + '</div>'
               : '<div style="font-size:12px;color:#64748b;font-weight:400">Quality: not measured yet</div>') : '')
           + '</span>'
           // 🆕 New is the review bench, so it gets its own Duplicate column — what this
@@ -2992,7 +3013,7 @@ party</button>
           + '</span>'                                   // end SING
           + '</div>');
       }
-      var lbl = karView === 'db' ? 'the song database' : (karView === 'new' ? 'the new downloads (last 5 days)' : (karWho + '’s Singer List'));
+      var lbl = karView === 'db' ? 'the song database' : (karView === 'new' ? 'the new downloads' : (karWho + '’s Singer List'));
       // While a search is active this line stops being a quiet caption and becomes a notice you
       // cannot miss, with a one-click way out — the old 11.5px grey was easy to walk past, which
       // is exactly how a forgotten search made a view look empty for no visible reason.
@@ -3031,7 +3052,7 @@ party</button>
         : (karView === 'best' && !src.length
            ? '<p style="color:#94a3b8;font-size:13px">' + karEsc(karWho) + '’s list is empty — open 🗂 Song Database and click the ☆ on their songs to build it.</p>'
            : (karView === 'new' && !src.length
-              ? '<p style="color:#94a3b8;font-size:13px">Nothing downloaded in the last 5 days — new songs land here automatically when they arrive.</p>'
+              ? '<p style="color:#94a3b8;font-size:13px">Nothing waiting to be checked — new songs land here automatically when they arrive.</p>'
               : (karSimple && q
                  // SIMPLE MODE ONLY. The Downloads panel is hidden here, so without this a singer
                  // whose song is missing is simply stuck (the owner, 2026-09-17). The offer appears
@@ -5950,8 +5971,7 @@ function karSetCompact(on){
     ['#kar-chip-db', 'Song Database',
      'This is the complete song database: every song Cantoria can play. Find any song here and add it to a singer’s list with A, B or C — first choose the singer in the Singer box. You can also change the pitch in this view, but the change applies to one play only. Permanent pitch changes are made in the singer’s own list.'],
     ['#kar-chip-new', 'New Songs',
-     'Songs downloaded in the last 5 days. They are kept here for 5 days so they can be reviewed and brought into line with the naming conventions, and so any song flagged as a possible duplicate can be dealt with. These songs are also in the Song Database — they are the same songs, not copies, so renaming one here renames it there too. Press ✓ Checked when a song is done and it leaves this list early; otherwise it leaves after 5 days.'],
-    ['#kar-who', 'Singer',
+     'New downloads wait here until you have checked them: the name, the key, the quality scores and any possible duplicate. These songs are also in the Song Database — they are the same songs, not copies, so renaming one here renames it there too. Press ✓ Checked when a song is done and it leaves this list.',
      'Click the name to see all of this singer’s songs, lists A, B and C together. The small arrow at the right changes the singer or adds a new one. Pitch changes made in a singer’s list are remembered for that singer only.'],
     ['#kar-drum', 'Which list',
      'Click to go through the lists A, B and C, one after the other. To see all three together, click the singer’s name.'],
