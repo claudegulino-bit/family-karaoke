@@ -1105,6 +1105,10 @@ const KAR_CB_PHRASINGS = [
            "Prepárense todos... aquí viene... [NAME]! Con... [SONG]... de [ARTIST]!"],
 ];
 
+/** Intro: Short (the owner and Sean, 2026-12-23): only the singer's name and the song title are said. */
+const KAR_CB_SHORT = '[NAME]... [SONG]!';
+function kar_cb_short(): bool { return !empty(kar_cfg()['intro_short']); }
+
 /** The words on a photo intro, under the name: "Maria Rossi will sing" / the song. */
 const KAR_CB_WILL = ['en' => 'will sing', 'it' => 'canterà', 'es' => 'cantará'];
 
@@ -1336,7 +1340,7 @@ function kar_cb_dir(): string {
 function kar_cb_file(string $spoken, string $title, string $artist): string {
     // "v2" = the presenter treatment (stretched name, stadium FX); v1 files were the plain voice.
     $say = kar_cb_say_as($spoken, kar_mc_lang($title, $artist));
-    return kar_data_dir() . '/mc/cb/' . substr(sha1('v5|' . $spoken . '|' . $say . '|' . $title . '|' . $artist), 0, 16) . '.wav';
+    return kar_data_dir() . '/mc/cb/' . substr(sha1((kar_cb_short() ? 'short1|' : 'v5|') . $spoken . '|' . $say . '|' . $title . '|' . $artist), 0, 16) . '.wav';
 }
 
 /** The singer's short greeting in voice B, per language — the fallback when a song's own
@@ -1446,7 +1450,7 @@ function kar_cb_backlog_jobs(string $ref, string $crowdv, int $batch = 6): array
         if (!(is_file($out) && filesize($out) > 0)) {
             $lang = kar_mc_lang($title, $artist);
             $jobs[] = ['mode' => 'voice', 'lang' => $lang,
-                    'template' => kar_mc_phrasing($lang, KAR_CB_PHRASINGS, 'cb_'),
+                    'template' => kar_cb_short() ? KAR_CB_SHORT : kar_mc_phrasing($lang, KAR_CB_PHRASINGS, 'cb_'),
                     'name' => $spoken, 'name_say' => kar_cb_say_as($spoken, $lang), 'song' => $title, 'artist' => $artist,
                     'voice' => $ref, 'out' => $out, 'who' => "$spoken / $title (backlog)"];
         }

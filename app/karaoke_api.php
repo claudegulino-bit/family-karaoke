@@ -384,6 +384,9 @@ try {
     case 'karaoke_q_arrange':
     case 'karaoke_q_fair':
     case 'karaoke_q_short':
+    case 'karaoke_q_live':
+    case 'karaoke_q_rename':
+    case 'karaoke_q_lock':
     case 'karaoke_q_newparty':
     case 'karaoke_q_clear': {
         $qState = function () use ($db) {
@@ -410,6 +413,7 @@ try {
         try {
             $qAutoFinish();
             if ($ft === 'karaoke_q_state') { try { kar_sync($db); } catch (Throwable $e) { } }
+            $bk = kar_q_book_target($db, $_POST['book'] ?? 0);
             if ($ft === 'karaoke_q_add') {
                 $singer = trim((string)($_POST['singer'] ?? ''));
                 $song   = trim((string)($_POST['song'] ?? ''));
@@ -417,11 +421,26 @@ try {
                 if ($singer === '' || mb_strlen($singer) > 40 || strpbrk($singer, '/\\') !== false) throw new Exception('bad singer name');
                 if ($pitch < -12 || $pitch > 12) $pitch = 0;
                 if (!kar_ok_name($song) || ($song = (kar_real_name($song) ?? '')) === '') throw new Exception('unknown song');
-                kar_q_before_add($db);   // a quiet gap of 3 h (or the first request ever) starts a new party
-                $pos = (int)$db->query('SELECT COALESCE(MAX(position),0) FROM karaoke_sing_queue')->fetchColumn() + 1;
-                $db->prepare("INSERT INTO karaoke_sing_queue (singer, filename, pitch, status, position)
-                              VALUES (?,?,?, 'Waiting', ?)")->execute([$singer, $song, $pitch, $pos]);
-                kar_q_after_add($db);   // Scheduling fairness on (a server-side switch): the queue is re-sequenced, so what you SEE is the order
+                if (empty($_POST['pitch_set'])) $pitch = kar_q_saved_pitch($db, $singer, $song);
+                if ($bk) kar_q_book_edit($db, $bk, 'add', ['singer'=>$singer, 'song'=>$song, 'pitch'=>$pitch]);
+                else {
+                    kar_q_before_add($db);   // a quiet gap of 3 h (or the first request ever) starts a new party
+                    $pos = (int)$db->query('SELECT COALESCE(MAX(position),0) FROM karaoke_sing_queue')->fetchColumn() + 1;
+                    $db->prepare("INSERT INTO karaoke_sing_queue (singer, filename, pitch, status, position)
+                                  VALUES (?,?,?, 'Waiting', ?)")->execute([$singer, $song, $pitch, $pos]);
+                    kar_q_after_add($db);   // Scheduling fairness on (a server-side switch): the queue is re-sequenced, so what you SEE is the order
+                }
+            } elseif ($bk && in_array($ft, ['karaoke_q_remove','karaoke_q_move','karaoke_q_clear'], true)) {
+                kar_q_book_edit($db, $bk, substr($ft, 10), ['id'=>(int)($_POST['id'] ?? 0), 'dir'=>($_POST['dir'] ?? '') === 'up' ? 'up' : 'down']);
+            } elseif ($bk && ($ft === 'karaoke_q_play' || $ft === 'karaoke_q_newparty')) {
+                throw new Exception('That queue is not the live one.');
+            } elseif ($ft === 'karaoke_q_lock') {
+                kar_q_setting_set($db, 'q_lock', (string)($_POST['on'] ?? '') === '1' ? '1' : '0');
+            } elseif ($ft === 'karaoke_q_live') {
+                if (kar_q_setting_get($db, 'q_lock') === '1') throw new Exception('Party in progress - the queue is locked.');
+                kar_q_book_live($db, $_POST['to'] ?? 0);
+            } elseif ($ft === 'karaoke_q_rename') {
+                kar_q_book_rename($db, $_POST['n'] ?? 0, (string)($_POST['name'] ?? ''));
             } elseif ($ft === 'karaoke_q_remove') {
                 $db->prepare("DELETE FROM karaoke_sing_queue WHERE id = ? AND status = 'Waiting'")->execute([(int)($_POST['id'] ?? 0)]);
             } elseif ($ft === 'karaoke_q_move') {
@@ -459,21 +478,23 @@ try {
                 kar_q_arrange($db);
             } elseif ($ft === 'karaoke_q_newparty') {
                 kar_q_party_new($db);
+                kar_q_setting_set($db, 'q_lock', '1');   // starting a party locks the queue
                 if (kar_q_fair_on($db)) kar_q_arrange($db);
             } elseif ($ft === 'karaoke_q_fair') {
                 kar_q_fair_set($db, (string)($_POST['on'] ?? '') === '1');
                 if (kar_q_fair_on($db)) kar_q_arrange($db);
             } elseif ($ft === 'karaoke_q_short') {
-                kar_cfg_save(['intro_short' => (string)($_POST['on'] ?? '') === '1']);
+                $mode = (string)($_POST['mode'] ?? 'full');   // full / short / off
+                kar_cfg_save(['intro_short' => $mode === 'short', 'announce' => $mode !== 'off']);
             } elseif ($ft === 'karaoke_q_clear') {
                 $db->exec('DELETE FROM karaoke_sing_queue');
             }
             // A singer joining the queue with a photo but no intro yet: start it now, so it is
             // most likely ready by their turn. Cheap no-op when it is ready or already running.
             if ($ft === 'karaoke_q_add' && !empty($singer)) { try { kar_intro_spawn($singer); } catch (Throwable $e) { } try { kar_cb_kick(); } catch (Throwable $e) { } }
-            kj(['ok'=>true, 'error'=>'', 'queue'=>$qState(), 'sung'=>(object)$qSung(), 'fair'=>kar_q_fair_on($db), 'short'=>!empty(kar_cfg()['intro_short']), 'party'=>kar_q_party_info($db)]);
+            kj(['ok'=>true, 'error'=>'', 'queue'=>$qState(), 'sung'=>(object)$qSung(), 'fair'=>kar_q_fair_on($db), 'intro'=>!kar_mc_on() ? 'off' : (!empty(kar_cfg()['intro_short']) ? 'short' : 'full'), 'party'=>kar_q_party_info($db), 'books'=>kar_q_books_info($db)]);
         } catch (Throwable $qe) {
-            kj(['ok'=>false, 'error'=>$qe->getMessage(), 'queue'=>$qState(), 'sung'=>(object)$qSung(), 'fair'=>kar_q_fair_on($db), 'short'=>!empty(kar_cfg()['intro_short']), 'party'=>kar_q_party_info($db)]);
+            kj(['ok'=>false, 'error'=>$qe->getMessage(), 'queue'=>$qState(), 'sung'=>(object)$qSung(), 'fair'=>kar_q_fair_on($db), 'intro'=>!kar_mc_on() ? 'off' : (!empty(kar_cfg()['intro_short']) ? 'short' : 'full'), 'party'=>kar_q_party_info($db), 'books'=>kar_q_books_info($db)]);
         }
     }
 

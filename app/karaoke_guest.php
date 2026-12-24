@@ -145,8 +145,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if ((int)$pdo->query("SELECT COUNT(*) FROM karaoke_sing_queue WHERE status='Waiting'")->fetchColumn() >= 50) throw new Exception('The queue is full right now — try again in a little while.');
             kar_q_before_add($pdo);   // a quiet gap of 3 h (or the first request ever) starts a new party
             $pos = (int)$pdo->query("SELECT COALESCE(MAX(position),0) FROM karaoke_sing_queue")->fetchColumn() + 1;
-            // Guests sing at the original key (pitch 0) — the host can adjust live during the song.
-            $pdo->prepare("INSERT INTO karaoke_sing_queue (singer, filename, pitch, status, position) VALUES (?,?,0,'Waiting',?)")->execute([$name, $song, $pos]);
+            // A saved singer gets their saved key; anybody else the original — the host can adjust it live.
+            $pdo->prepare("INSERT INTO karaoke_sing_queue (singer, filename, pitch, status, position) VALUES (?,?,?,'Waiting',?)")->execute([$name, $song, kar_q_saved_pitch($pdo, $name, $song), $pos]);
+            kar_q_save_to_a($pdo, $name, $song);
             kar_q_after_add($pdo);   // fairness on: a guest's request is placed fairly too (a guest once sang twice in a row)
         }
         echo json_encode(['ok' => true, 'error' => '', 'queue' => $qState(), 'dls' => $dlState($gName)], JSON_UNESCAPED_UNICODE);
@@ -236,7 +237,7 @@ $_db = $tokenOk ? kar_catalog() : [];
     <div id="g-dls" style="margin-top:6px"></div>
     <p style="margin:8px 0 0;color:#64748b;font-size:10.5px">The song downloads in a few minutes, joins the party list under your name, and you join the queue to sing it. Up to 2 new songs at a time — sing one and you can add another.</p>
   </div>
-  <p style="color:#64748b;font-size:11px;margin-top:18px">Up to 3 songs waiting per person. Songs play at their original pitch — the host can adjust it live.</p>
+  <p style="color:#64748b;font-size:11px;margin-top:18px">Up to 3 songs waiting per person. A saved singer's songs play in their saved key, others at the original — the host can adjust it live.</p>
 <script>
   var G_DB = <?= json_encode($_db, JSON_UNESCAPED_UNICODE) ?>;
   var G_TOK = <?= json_encode($tok) ?>;

@@ -246,7 +246,7 @@ if ($job === 'mcvoice') {
             $seen[$out] = 1;
             $lang = kar_mc_lang($title, $artist);
             $jobs[] = ['mode' => 'voice', 'lang' => $lang,
-                     'template' => kar_mc_phrasing($lang, KAR_CB_PHRASINGS, 'cb_'),
+                     'template' => kar_cb_short() ? KAR_CB_SHORT : kar_mc_phrasing($lang, KAR_CB_PHRASINGS, 'cb_'),
                      'name' => $spoken, 'name_say' => kar_cb_say_as($spoken, $lang), 'song' => $title, 'artist' => $artist, 'voice' => $ref,
                      'out' => $out, 'who' => "$spoken / $title"];
         }

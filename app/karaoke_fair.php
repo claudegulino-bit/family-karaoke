@@ -71,6 +71,119 @@ function kar_q_person_key(PDO $db, string $name): string {
     return $n;
 }
 
+/* ---------------------------------------------------------------- the saved key */
+/** The pitch a request should go in with when nobody chose one by hand (the owner, 2026-12-23: "if he's one of the singers in the
+ *  system, and he has the songs with the right pitches, then you can just add the right pitch there" - wherever it is added from).
+ *  That singer's own saved pitch; for a known singer with none, the shared one their list would show; otherwise 0. */
+function kar_q_saved_pitch(PDO $db, string $singer, string $song): int {
+    try {
+        $key = kar_q_person_key($db, $singer); if ($key === '') return 0;
+        $st = $db->prepare("SELECT person, pitch FROM karaoke_pitches_singer WHERE filename = ?"); $st->execute([$song]);
+        $rows = $st->fetchAll(PDO::FETCH_ASSOC);
+        foreach ($rows as $r) if (kar_q_norm((string)$r['person']) === kar_q_norm($singer)) return (int)$r['pitch'];
+        foreach ($rows as $r) if (kar_q_person_key($db, (string)$r['person']) === $key) return (int)$r['pitch'];
+        if (!isset(kar_q_people($db)['names'][$key])) return 0;   // a newcomer
+        $st = $db->prepare("SELECT pitch FROM karaoke_pitches WHERE filename = ?"); $st->execute([$song]);
+        $v = $st->fetchColumn(); return $v === false ? 0 : (int)$v;
+    } catch (Throwable $e) { return 0; }
+}
+
+/** A song asked for from a phone goes on that singer's A list too (the owner, 2026-12-23: "if he's singing that song, it's a
+ *  favourite"). At the top, like a song put on a list by hand. A song already on their A, B or C stays where it is. */
+function kar_q_save_to_a(PDO $db, string $singer, string $song): void {
+    if (in_array($singer, ['Dance', 'Warm-Up'], true)) return;   // those are party lists, not people
+    try {
+        $st = $db->prepare('SELECT 1 FROM karaoke_best WHERE person = ? AND filename = ?'); $st->execute([$singer, $song]);
+        if ($st->fetchColumn()) return;
+        $top = $db->prepare('SELECT COALESCE(MIN(pos), 1) - 1 FROM karaoke_best WHERE person = ? AND tier = 1 AND pos < 999999'); $top->execute([$singer]);
+        $db->prepare('INSERT INTO karaoke_best (person, filename, tier, pos) VALUES (?,?,1,?)')->execute([$singer, $song, (int)$top->fetchColumn()]);
+    } catch (Throwable $e) {}   // the request itself must never fail because of the list
+}
+
+/* ---------------------------------------------------------------- several queues (the owner, 2026-12-23: prepare Friday, Saturday, Sunday) */
+// ONE queue is LIVE and it is the karaoke_sing_queue table exactly as before, so guests' phones, Next singer, Auto next, fairness
+// and the players need to know nothing about this. The other queues wait in one setting ('q_books') until they are made live.
+function kar_q_books(PDO $db): array {
+    $b = json_decode(kar_q_setting_get($db, 'q_books'), true);
+    if (!is_array($b) || empty($b['list'])) {
+        $b = ['live' => 1, 'seq' => 0, 'list' => []];
+        foreach ([1 => 'A', 2 => 'B', 3 => 'C'] as $n => $l) $b['list'][$n] = ['name' => 'Singing Queue ' . $l, 'party' => 0, 'rows' => []];
+    }
+    return $b;
+}
+function kar_q_books_save(PDO $db, array $b): void {
+    $v = json_encode($b, JSON_UNESCAPED_UNICODE);
+    if (strlen($v) > 60000) throw new Exception('Those queues are full - empty one first.');
+    kar_q_setting_set($db, 'q_books', $v);
+}
+/** The queue a request from the host's screen is meant for: 0 = the live one. */
+function kar_q_book_target(PDO $db, $asked): int {
+    $b = kar_q_books($db); $n = (int)$asked;
+    return ($n && $n !== (int)$b['live'] && isset($b['list'][$n])) ? $n : 0;
+}
+/** Add / remove / move / clear on a queue that is not live. */
+function kar_q_book_edit(PDO $db, int $n, string $what, array $a): void {
+    $b = kar_q_books($db); $rows = $b['list'][$n]['rows'];
+    if ($what === 'add') {
+        if (count($rows) >= 100) throw new Exception('That queue is full.');
+        $rows[] = ['id' => ++$b['seq'], 'singer' => $a['singer'], 'filename' => $a['song'], 'pitch' => (int)$a['pitch'], 'status' => 'Waiting'];
+    } elseif ($what === 'remove') {
+        $rows = array_values(array_filter($rows, function ($r) use ($a) { return $r['status'] !== 'Waiting' || (int)$r['id'] !== (int)$a['id']; }));
+    } elseif ($what === 'move') {
+        $w = array_keys(array_filter($rows, function ($r) { return $r['status'] === 'Waiting'; }));
+        foreach ($w as $i => $k) {
+            if ((int)$rows[$k]['id'] !== (int)$a['id']) continue;
+            $j = $a['dir'] === 'up' ? $i - 1 : $i + 1;
+            if (isset($w[$j])) { $t = $rows[$k]; $rows[$k] = $rows[$w[$j]]; $rows[$w[$j]] = $t; }
+            break;
+        }
+    } elseif ($what === 'clear') { $rows = []; }
+    $b['list'][$n]['rows'] = array_values($rows);
+    kar_q_books_save($db, $b);
+}
+function kar_q_book_rename(PDO $db, $n, string $name): void {
+    $b = kar_q_books($db); $n = (int)$n; $name = mb_substr(trim(preg_replace('/\s+/u', ' ', $name)), 0, 30);
+    if (!isset($b['list'][$n]) || $name === '') return;
+    $b['list'][$n]['name'] = $name; kar_q_books_save($db, $b);
+}
+/** Make queue $n the live one: the live rows are put away under the old queue and $n's rows take their place. */
+function kar_q_book_live(PDO $db, $n): void {
+    $b = kar_q_books($db); $n = (int)$n; $old = (int)$b['live'];
+    if ($n === $old || !isset($b['list'][$n])) return;
+    $now = (string)$db->query($db->getAttribute(PDO::ATTR_DRIVER_NAME) === 'sqlite' ? "SELECT datetime('now','localtime')" : 'SELECT NOW()')->fetchColumn();
+    $keep = $db->query("SELECT id, singer, filename, pitch, status, created_at FROM karaoke_sing_queue WHERE status <> 'Singing' ORDER BY position ASC, id ASC")->fetchAll(PDO::FETCH_ASSOC);
+    foreach ($keep as &$r) $r['id'] = ++$b['seq']; unset($r);   // whoever is singing now stays on stage through a flip
+    $take = $b['list'][$n];
+    $b['list'][$old]['rows'] = $keep; $b['list'][$old]['party'] = (int)kar_q_setting_get($db, 'party_start'); $b['list'][$old]['left'] = time();
+    $b['list'][$n]['rows'] = []; $b['live'] = $n;
+    // a queue never used, or put away 3 hours ago or more, starts its party now; otherwise it carries on with its own counts
+    $sameParty = $take['party'] > 0 && time() - (int)($take['left'] ?? 0) < KAR_PARTY_GAP;
+    $db->beginTransaction();
+    try {
+        kar_q_books_save($db, $b);
+        $db->exec("DELETE FROM karaoke_sing_queue WHERE status <> 'Singing'");
+        $ins = $db->prepare("INSERT INTO karaoke_sing_queue (singer, filename, pitch, status, position, created_at) VALUES (?,?,?,?,?,?)");
+        $pos = 0;
+        foreach ($take['rows'] as $r) {
+            if ($r['status'] === 'Done' && !$sameParty) continue;
+            $ins->execute([$r['singer'], $r['filename'], (int)$r['pitch'], $r['status'], ++$pos, $r['status'] === 'Waiting' ? $now : ($r['created_at'] ?? $now)]);
+        }
+        kar_q_setting_set($db, 'party_start', (string)($sameParty ? $take['party'] : time()));
+        $db->commit();
+    } catch (Throwable $e) { $db->rollBack(); throw $e; }
+    kar_q_after_add($db);
+}
+/** For the queue panel: every queue's name, and what is waiting in the ones that are not live. */
+function kar_q_books_info(PDO $db): array {
+    $b = kar_q_books($db); $out = [];
+    foreach ($b['list'] as $n => $q) {
+        $rows = [];
+        foreach ($q['rows'] as $r) if ($r['status'] === 'Waiting') $rows[] = ['id' => (int)$r['id'], 'singer' => $r['singer'], 'song' => $r['filename'], 'pitch' => (int)$r['pitch'], 'status' => 'Waiting'];
+        $out[] = ['n' => (int)$n, 'name' => $q['name'], 'queue' => $rows];
+    }
+    return ['live' => (int)$b['live'], 'list' => $out, 'locked' => kar_q_setting_get($db, 'q_lock') === '1'];
+}
+
 /* ---------------------------------------------------------------- the party */
 function kar_q_last_activity(PDO $db): int {
     $v = $db->query("SELECT MAX(created_at) FROM karaoke_sing_queue")->fetchColumn();
