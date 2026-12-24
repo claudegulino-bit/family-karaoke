@@ -456,6 +456,14 @@ if (($_GET['kar_icon'] ?? '') === 'touch') {
 }
 require_once __DIR__ . '/karaoke_backend.php';
 $KAR_LOCAL = kar_is_local();
+// A Mac's own Cantoria measures the quality of its own songs, quietly in the background (cantoria_quality.py; one copy at a time).
+if ($KAR_LOCAL && is_file(__DIR__ . '/cantoria_quality.py')) {
+    @exec('cd ' . escapeshellarg(__DIR__) . ' && nohup /usr/bin/python3 cantoria_quality.py >> song_quality.log 2>&1 </dev/null &');
+    if (isset($_GET['kar_scores'])) {
+        $o = []; foreach ((array)json_decode((string)@file_get_contents(__DIR__ . '/song_scores_local.json'), true) as $n => $e) { if (isset($e['s'])) $o[$n] = $e['s']; }
+        header('Content-Type: application/json'); header('Cache-Control: no-store'); echo json_encode((object)$o, JSON_UNESCAPED_UNICODE); exit;
+    }
+}
 
 if (!$KAR_LOCAL) {
     // casAI's own gate. Standalone has no accounts to check — one Mac, one house.
@@ -1031,6 +1039,9 @@ if ($KAR_LOCAL) {
               foreach ($_f as $_x) { $_k = substr(sha1((string)$_x), 0, 16); if (isset($_hs[$_k])) { $_r = $_hs[$_k]; $_kjScores[class_exists('Normalizer') ? (Normalizer::normalize($_n, Normalizer::FORM_C) ?: $_n) : $_n] = [$_r[0], $_r[1], $_r[2], !empty($_r[3]), $_r[4] ?? '', $_r[5] ?? null]; break; } }
           }
       }
+  }
+  if ($KAR_LOCAL && is_file(__DIR__ . '/song_scores_local.json')) {
+      foreach ((array)json_decode((string)file_get_contents(__DIR__ . '/song_scores_local.json'), true) as $_n => $_e) { if (isset($_e['s']) && !isset($_kjScores[$_n])) $_kjScores[$_n] = $_e['s']; }
   }
   // Per-singer pitch overrides (the owner, 2026-09-28): each singer's OWN saved pitch, on top of
   // the shared default above — only meaningful on a singer's own list, never on Song Database
@@ -2171,6 +2182,14 @@ party</button>
     // Song quality: name -> [speed, pitch, sound, speedIsFirm, short reasons]. Each out of 10; null = could not be measured. (the owner, 2026-10-05)
     var KAR_SCORES = <?= json_encode((object)$_kjScores, JSON_UNESCAPED_UNICODE) ?>;
     var KAR_ASKED = <?= json_encode((object)$_kjAsked, JSON_UNESCAPED_UNICODE) ?>;
+    // this Mac's own scores arrive while the page stays open: ask once a minute
+    if (KAR_LOCAL) setInterval(function(){
+      fetch('karaoke.php?kar_scores=1').then(function(r){ return r.json(); }).then(function(j){
+        var n = 0; Object.keys(j).forEach(function(k){ if (!KAR_SCORES[k]) { KAR_SCORES[k] = j[k]; n++; } });
+        var a = document.activeElement;
+        if (n && !(a && a.tagName === 'INPUT') && (karView === 'new' || KAR_VERSIONS)) karRender();
+      }).catch(function(){});
+    }, 60000);
     // 🆕 Song Trials: any score below 8 gets a "Find a better one" button (the owner, 2026-12-24). It only asks; he still chooses before anything is swapped.
     function karBetterHtml(full){
       var sc = karScoreOf(full);
