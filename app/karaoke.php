@@ -2397,6 +2397,7 @@ party</button>
       var _qp = document.getElementById('kar-q-panel');
       if (!(_qp && _qp.style.display !== 'none' && window.innerWidth >= 1100)) karPanelClose();
       karView = view;
+      KAR_VERSIONS = false;
       // Only the CLASS changes. karSwitch used to paint each chip inline, which made them
       // unstyleable from CSS - and on a white bar an inline dark background is simply wrong.
       // (#kar-tier-sel loses kar-on here too; karRender puts it back in Singer view.)
@@ -2415,6 +2416,32 @@ party</button>
       karRender();
     }
     var karRenderedView = 'db';
+    // "Other versions" (the owner, 2026-12-24: "a button that brings up all the other with the same name"). Same TITLE = the title's words appear in the other file name.
+    var KAR_VERSIONS = false;   // false, or the song whose versions are on screen
+    function karPlain(s){ return ' ' + String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim() + ' '; }
+    function karTitleKey(full){
+      var parts = String(full).replace(/\.[a-z0-9]{2,4}$/i, '').replace(/[\(\[][^\)\]]*[\)\]]/g, ' ').split(/\s+[-–—]\s+/);
+      if (/karaoke|lyrics|academy/i.test(parts[0]) && parts.length > 2) parts.shift();
+      var t = karPlain(parts.length > 1 ? parts[1] : parts[0]);
+      t = t.replace(/ (con cori|senza cori|karaoke|testo|lyrics?|version|versione|instrumental|official|video|hd)(?= )/g, '').trim();
+      return t.length >= 3 ? ' ' + t + ' ' : '';
+    }
+    function karVersionsOf(full){
+      var k = karTitleKey(full); if (!k) return [];
+      return (KAR_DATA.db || []).filter(function(n){ return n !== full && karPlain(n).indexOf(k) !== -1; });
+    }
+    function karVersionsHtml(full){
+      var n = karVersionsOf(full).length;
+      if (!n) return ' <span style="margin-left:10px;font-size:12px;color:#64748b;font-weight:400">no other version</span>';
+      return ' <button type="button" class="kar-vers" data-song="' + karEscA(full) + '" title="Show this song and the others with the same title, with their quality scores" style="margin-left:10px;font-family:inherit;cursor:pointer;background:rgba(96,165,250,.12);border:1px solid #60a5fa;color:#bfdbfe;font-weight:700;font-size:12px;padding:3px 11px;border-radius:999px">Other versions (' + n + ')</button>';
+    }
+    document.addEventListener('click', function(e){
+      var b = e.target.closest ? e.target.closest('.kar-vers') : null; if (!b) return;
+      e.stopPropagation(); e.preventDefault();
+      var song = b.getAttribute('data-song');
+      karSwitch('db', document.getElementById('kar-chip-db'));
+      KAR_VERSIONS = song; karRender();
+    }, true);
     // Sorting the SONG FILENAME column. '' = the view's natural order (alphabetical for the
     // library, newest-first for 🆕 New), then A→Z, then Z→A, then back to natural.
     var karSort = '';
@@ -2879,7 +2906,10 @@ party</button>
         KAR_DATA.bestq = (KAR_DATA.best || []).concat((KAR_DATA.db || []).filter(function(n){ return !_mine[n]; }));
         src = KAR_DATA.bestq; karRenderedView = 'bestq';
       }
-      var hsn = document.getElementById('kar-h-song'); if (hsn) hsn.classList.toggle('kar-newname', karView === 'new');
+      if (KAR_VERSIONS && karView === 'db' && !q) {
+        src = KAR_DATA.vers = ((KAR_DATA.db || []).indexOf(KAR_VERSIONS) !== -1 ? [KAR_VERSIONS] : []).concat(karVersionsOf(KAR_VERSIONS)); karRenderedView = 'vers';
+      }
+      var hsn = document.getElementById('kar-h-song'); if (hsn) hsn.classList.toggle('kar-newname', karView === 'new' || !!KAR_VERSIONS);
       var hd = document.getElementById('kar-h-dup');
       if (hd) hd.style.display = (karView === 'new') ? '' : 'none';
       var hc = document.getElementById('kar-h-chk');
@@ -3005,12 +3035,12 @@ party</button>
           // the Duplicate column out to the far right where it read as stranded.
           // The name IS the rename control — click it and it becomes a text box. There used to be
           // a separate ✎ column; the owner asked for it back, the row already has enough buttons.
-          + '<span class="kar-name' + (karView === 'new' ? ' kar-newname' : '') + '" data-i="' + i + '" title="Click to rename — this changes the REAL file name in the music folder" '
+          + '<span class="kar-name' + (karView === 'new' || KAR_VERSIONS ? ' kar-newname' : '') + '" data-i="' + i + '" title="Click to rename — this changes the REAL file name in the music folder" '
           + 'style="flex:0 0 auto;width:460px;word-break:break-word;font-size:13px;cursor:text;color:' + (playing ? '#D2AD6C;font-weight:700' : '#e2e8f0') + '">' + karEsc(name)
           // 🆕 New also shows the three quality scores under the name (the owner, 2026-12-24: "we want to see the scores"). New Songs only - no score columns in the other lists. A click explains them (.kar-score).
-          + (karView === 'new' ? (karScoreOf(full)
-              ? '<div><span class="kar-score" data-song="' + karEscA(full) + '" title="Quality out of 10: speed, pitch, sound. Click to see why." style="cursor:pointer;font-size:12.5px;color:#94a3b8">Quality&nbsp; ' + karScoreHtml(full) + '</span>' + karBetterHtml(full) + '</div>'
-              : '<div style="font-size:12px;color:#64748b;font-weight:400">Quality: not measured yet</div>') : '')
+          + ((karView === 'new' || KAR_VERSIONS) ? (karScoreOf(full)
+              ? '<div><span class="kar-score" data-song="' + karEscA(full) + '" title="Quality out of 10: speed, pitch, sound. Click to see why." style="cursor:pointer;font-size:12.5px;color:#94a3b8">Quality&nbsp; ' + karScoreHtml(full) + '</span>' + karBetterHtml(full) + (karView === 'new' ? karVersionsHtml(full) : '') + '</div>'
+              : '<div style="font-size:12px;color:#64748b;font-weight:400">Quality: not measured yet' + (karView === 'new' ? karVersionsHtml(full) : '') + '</div>') : '')
           + '</span>'
           // 🆕 New is the review bench, so it gets its own Duplicate column — what this
           // song looked like when it came down, side by side with the name.
@@ -3053,7 +3083,9 @@ party</button>
       }
       try { karRunHeaderPaint(); } catch (e) { }
       setTimeout(karQMark, 0);
-      listEl.innerHTML = out.length ? (out.join('') + karSimpleYtFoot(q))
+      var versTop = karRenderedView === 'vers' ? '<div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;padding:6px 8px;color:#bfdbfe;font-size:13.5px;font-weight:700">This song first, then the others with the same title. To delete one, click its name.'
+          + '<button type="button" onclick="karSwitch(\'new\', document.getElementById(\'kar-chip-new\'))" style="font-family:inherit;cursor:pointer;background:#1e293b;border:1px solid #60a5fa;color:#bfdbfe;border-radius:999px;padding:4px 12px;font-size:12.5px;font-weight:700">&larr; Back to New Songs</button></div>' : '';
+      listEl.innerHTML = out.length ? (versTop + out.join('') + karSimpleYtFoot(q))
         : (karView === 'best' && !src.length
            ? '<p style="color:#94a3b8;font-size:13px">' + karEsc(karWho) + '’s list is empty — open 🗂 Song Database and click the ☆ on their songs to build it.</p>'
            : (karView === 'new' && !src.length
@@ -4732,7 +4764,7 @@ function karPickFolder(){
       inp.focus();
     }
     // Typing only filters in list mode - in the other two the box is holding a question, not a filter.
-    function karSearchInput(){ if (KAR_SMODE === 'list') karRender(); }
+    function karSearchInput(){ KAR_VERSIONS = false; if (KAR_SMODE === 'list') karRender(); }
     function karSearchKey(ev){
       if (ev.key === 'Escape'){ karClearSearch(true); return; }
       if (ev.key === 'Enter' && KAR_SMODE !== 'list'){ ev.preventDefault(); karSearchGo(); }
