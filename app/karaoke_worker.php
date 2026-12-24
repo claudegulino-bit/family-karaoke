@@ -600,7 +600,7 @@ while ($row = $db->query("SELECT id, url, title, requested_by, auto_sing FROM ka
     $file = basename($path);
     // Says WHERE it went, not just that it worked — the panel sends you to the one place
     // songs are tidied, rather than quietly competing with it (the owner, 2026-09-14).
-    $note = 'the song is now in 🆕 New Songs — rename it, set its key or remove it there';
+    $note = 'the song is now in 🆕 Song Trials — rename it, set its key or remove it there';
     // Verify rather than assume — a wrong codec warns instead of quietly delivering a
     // file that will play with no picture.
     if (is_file($ffprobe)) {

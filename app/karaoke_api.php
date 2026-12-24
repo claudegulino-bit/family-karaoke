@@ -219,7 +219,7 @@ try {
         $raw    = trim((string)($_POST['pitch'] ?? ''));
         // A singer, if given, saves to THEIR OWN pitch instead of the shared one (the owner,
         // 2026-09-28: "can the pitch be associated with a singer only and not all of them").
-        // Only the singer's own list ever sends this; Song Database/New Songs never do, so
+        // Only the singer's own list ever sends this; Song Database/Song Trials never do, so
         // they keep touching the shared table exactly as before.
         $person = trim((string)($_POST['person'] ?? ''));
         if ($person !== '' && (mb_strlen($person) > 40 || strpbrk($person, '/\\') !== false)) {

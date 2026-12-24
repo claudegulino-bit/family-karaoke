@@ -740,7 +740,7 @@ if ($KAR_LOCAL) {
      Selected = the fill lifts a little and the text brightens. Nothing else — no ring. The
      earlier ring was too loud for "not much". */
   /* ⚠ 12.5px on BOTH — the owner, 2026-09-18: "check the size of the text in Song Database,
-     New Songs, a Singer. Is it the same as YouTube and Link? YouTube and Link look a lot
+     Song Trials, a Singer. Is it the same as YouTube and Link? YouTube and Link look a lot
      nicer." The lists were 14px against the modes' 12.5px; same family, same weight, only the
      size was out. Keep these two selectors on one line so they cannot drift apart again.
      The size is set HERE and not in the shared pill rule, so Queue and Guest QR keep theirs. */
@@ -813,8 +813,8 @@ if ($KAR_LOCAL) {
      inert whenever the class is absent. */
   /* The "Special features" group and its label are GONE (2026-09-18) — the singing queue and
      the guest QR are ordinary pills in the one header row now, visible in both modes. */
-  /* 🆕 New Songs is NOT hidden any more (the owner, 2026-09-18). Simple mode hid it, while the
-     download messages kept telling him the song was "under 🆕 New Songs" - pointing at a chip
+  /* 🆕 Song Trials is NOT hidden any more (the owner, 2026-09-18). Simple mode hid it, while the
+     download messages kept telling him the song was "under 🆕 Song Trials" - pointing at a chip
      he could not see. It is also the review bench: the Duplicate column, renaming, and where
      a song goes to be tidied. "That's one of the things we're gonna need for the whole
      project." Do not hide it again. */
@@ -1034,7 +1034,7 @@ if ($KAR_LOCAL) {
   }
   // Per-singer pitch overrides (the owner, 2026-09-28): each singer's OWN saved pitch, on top of
   // the shared default above — only meaningful on a singer's own list, never on Song Database
-  // or New Songs, which have no singer to personalize for.
+  // or Song Trials, which have no singer to personalize for.
   $_kjPitchBy = $pdo ? kar_pitch_map_by_singer($pdo) : [];
   // 🆕 New — every new download until he presses Checked (2026-12-24), newest first (the owner, 2026-09-07:
   // "you don't remember what you downloaded last night... a temporary place, a simple click"),
@@ -1182,7 +1182,7 @@ if ($KAR_LOCAL) {
            songs you play. Colours come from CSS on .kar-chip, NEVER inline from karSwitch. -->
       <div id="kar-listbar" style="flex:0 0 auto;display:flex;align-items:center;gap:7px">
         <button type="button" id="kar-chip-db" class="kar-chip kar-on" onclick="karSwitch('db',this)" title="Every song in the library"><svg class="kar-vinyl" viewBox="0 0 24 24" width="17" height="17" aria-hidden="true" style="flex:0 0 auto"><circle cx="12" cy="12" r="10.5" fill="#111"/><circle cx="12" cy="12" r="8" fill="none" stroke="#4b5563" stroke-width=".8"/><circle cx="12" cy="12" r="5.8" fill="none" stroke="#4b5563" stroke-width=".8"/><circle cx="12" cy="12" r="3.6" fill="#6ee7b7"/><circle cx="12" cy="12" r="1" fill="#111"/><path d="M6 7.5 A7.5 7.5 0 0 1 12 4.5" stroke="#fff" stroke-opacity=".35" stroke-width="1.2" fill="none"/></svg>Song Database <span id="kar-db-count" class="kar-cnt"><?= count($_kjDb) ?></span></button>
-        <button id="kar-chip-new" type="button" class="kar-chip" onclick="karSwitch('new',this)" title="New downloads, newest first. A song stays until you press Checked"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="flex:0 0 auto"><path d="M12 1.5l2.4 5.2 5.6.6-4.2 3.8 1.2 5.5L12 13.8l-5 2.8 1.2-5.5L4 7.3l5.6-.6z" fill="#FBBF24"/><path d="M19.5 15.5l.8 1.7 1.7.8-1.7.8-.8 1.7-.8-1.7-1.7-.8 1.7-.8z" fill="#FDE68A"/><path d="M4 17l.6 1.3 1.3.6-1.3.6L4 20.8l-.6-1.3-1.3-.6 1.3-.6z" fill="#FDE68A"/></svg>New Songs <span id="kar-new-count" class="kar-cnt"><?= count($_kjNew) ?></span></button>
+        <button id="kar-chip-new" type="button" class="kar-chip" onclick="karSwitch('new',this)" title="New downloads, newest first. A song stays until you press Checked"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="flex:0 0 auto"><path d="M12 1.5l2.4 5.2 5.6.6-4.2 3.8 1.2 5.5L12 13.8l-5 2.8 1.2-5.5L4 7.3l5.6-.6z" fill="#FBBF24"/><path d="M19.5 15.5l.8 1.7 1.7.8-1.7.8-.8 1.7-.8-1.7-1.7-.8 1.7-.8z" fill="#FDE68A"/><path d="M4 17l.6 1.3 1.3.6-1.3.6L4 20.8l-.6-1.3-1.3-.6 1.3-.6z" fill="#FDE68A"/></svg>Song Trials <span id="kar-new-count" class="kar-cnt"><?= count($_kjNew) ?></span></button>
         <select id="kar-who" class="kar-chip" onchange="karWhoChange(this)" onmousedown="karWhoTouch()" title="Which singer&#39;s songs to show — the ones they know. Pick a name, or add a new person.">
           <?php foreach (array_keys($_kjBestBy) as $_kbp): ?>
           <option value="<?= h($_kbp) ?>"><?= h($_kbp) ?> &middot; <?= count($_kjBestBy[$_kbp]) ?></option>
@@ -1542,11 +1542,11 @@ if ($KAR_LOCAL) {
         <div class="kar-gs" id="kar-gs-sing" style="display:none">
           <h3 style="margin:0 0 8px;font-size:14.5px;font-weight:800;color:#D2AD6C">Play a song</h3>
           <ul style="margin:0;padding-left:20px">
-            <li><b>Choose a list.</b> The three boxes under <b>Songs and singers</b> select what the page shows: <b>Song Database</b> (everything), <b>New Songs</b> (new downloads not yet checked) and <b>Singer:</b> (one person's songs — the dropdown chooses who). The one on a shaded background is the list currently on screen.</li>
+            <li><b>Choose a list.</b> The three boxes under <b>Songs and singers</b> select what the page shows: <b>Song Database</b> (everything), <b>Song Trials</b> (new downloads not yet checked) and <b>Singer:</b> (one person's songs — the dropdown chooses who). The one on a shaded background is the list currently on screen.</li>
             <li><b>Search</b> — finds songs by title, artist or singer's name. On a singer's list it shows that singer's own matches first, then every other matching song in the whole database, so you never have to change lists to find something. Esc clears it.</li>
             <li><b>Seq Number</b> — the song's position in the list as currently displayed; the first song is always 1. A singer can request a song by number. Sorting the list or opening a Singer list renumbers it from 1.</li>
             <li><b>▶ Play</b> — plays the song on the Mac. On that Mac, <b>F</b> or a <b>double-click</b> switches full screen on and off; <b>Q</b> or the window's red <b>✕</b> closes the player.</li>
-            <li><b>Pitch</b> — the pitch the song starts at. Use − and + to transpose by semitones. On <b>Song Database</b> and <b>New Songs</b> it always starts at 0 and is never saved — a one-time change for whatever gets played or queued next. On a <b>singer's own list</b>, it saves as that singer's own pitch for the song.</li>
+            <li><b>Pitch</b> — the pitch the song starts at. Use − and + to transpose by semitones. On <b>Song Database</b> and <b>Song Trials</b> it always starts at 0 and is never saved — a one-time change for whatever gets played or queued next. On a <b>singer's own list</b>, it saves as that singer's own pitch for the song.</li>
             <li><b>A B C</b> puts the song on list A, B or C of the person named in the dropdown; clicking the lit letter again takes it off. The list on screen does not move while you do this. <b>Show: All / A / B / C</b> at the top of a singer's list chooses which of their songs appear.</li>
           </ul>
         </div>
@@ -1598,7 +1598,7 @@ if ($KAR_LOCAL) {
 
           <h4 style="margin:16px 0 6px;font-size:13px;font-weight:800;color:#D2AD6C">Changing a song's key: where you do it decides how long it lasts</h4>
           <ul style="margin:0 0 10px;padding-left:20px">
-            <li><b>In Song Database or New Songs: one play only.</b> The Pitch box there always starts at 0. Whatever you set applies to the song you play or queue next, and then it goes <b>back to 0</b>. Nothing is saved.</li>
+            <li><b>In Song Database or Song Trials: one play only.</b> The Pitch box there always starts at 0. Whatever you set applies to the song you play or queue next, and then it goes <b>back to 0</b>. Nothing is saved.</li>
             <li><b>On a singer's own list: it stays.</b> Choose the person in the Singer: dropdown and change the Pitch box on the song's row. That key is saved <b>for that singer</b>, and the song starts in it every time they play it, until they change it again. Another singer's key for the same song is not affected.</li>
             <li><b>While a song is playing:</b> <b>PITCH</b> on the gold Now playing bar moves the key at once, for tonight only. When you have found the right key, press <b>Save</b> beside it. Save keeps that key for the singer in the dropdown <b>and puts the song on their A list</b>, wherever it was before.</li>
             <li>New songs are named without a pitch number. The key lives in Cantoria, per singer, not in the file name.</li>
@@ -1626,7 +1626,7 @@ if ($KAR_LOCAL) {
 
           <h4 style="margin:16px 0 6px;font-size:13px;font-weight:800;color:#D2AD6C">New songs, renaming and removal</h4>
           <ul style="margin:0 0 10px;padding-left:20px">
-            <li><b>🆕 New Songs</b> lists every new download until you press <b>✓ Checked</b>. The <b>Duplicate</b> column flags a song that appears to match one already in the library.</li>
+            <li><b>🆕 Song Trials</b> lists every new download until you press <b>✓ Checked</b>. The <b>Duplicate</b> column flags a song that appears to match one already in the library.</li>
             <li><b>Click a song's name</b> to rename it. The same box has <b>🗑 Delete file</b>: after asking, the file is moved to a Deleted folder, not destroyed, and can be restored. Deleting also takes it off every list.</li>
             <li>The <b>✕</b> beside A B C only takes the song off the selected singer's list. The song itself stays.</li>
           </ul>
@@ -1684,8 +1684,8 @@ if ($KAR_LOCAL) {
           <h4 style="margin:16px 0 6px;font-size:13px;font-weight:800;color:#D2AD6C">What happens after you choose</h4>
           <ul style="margin:0 0 10px;padding-left:20px">
             <li>Songs download <b>one at a time</b>, usually a minute or two each. Choose several and they queue up behind each other. You can carry on using Cantoria meanwhile.</li>
-            <li>A finished song lands under <b>🆕 New Songs</b> and stays there until you press <b>✓ Checked</b>. That is where you <b>rename</b> it, set its <b>key</b> and see the duplicate warning. It is not offered for playing the moment it arrives, so you can do those first.</li>
-            <li>If a download fails, the purple strip under the buttons says so, with the reason. A song that never arrived can never appear under New Songs, so that strip is the only place you would find out.</li>
+            <li>A finished song lands under <b>🆕 Song Trials</b> and stays there until you press <b>✓ Checked</b>. That is where you <b>rename</b> it, set its <b>key</b> and see the duplicate warning. It is not offered for playing the moment it arrives, so you can do those first.</li>
+            <li>If a download fails, the purple strip under the buttons says so, with the reason. A song that never arrived can never appear under Song Trials, so that strip is the only place you would find out.</li>
             <li>Songs requested from guests' phones are downloaded the same way, automatically.</li>
           </ul>
         </div>
@@ -2048,12 +2048,12 @@ if ($KAR_LOCAL) {
         <button type="button" onclick="karDelDo()" id="kar-del-yes" style="font-family:inherit;background:#7f1d1d;border:1px solid #ef4444;color:#fff;cursor:pointer;font-size:12px;font-weight:700;padding:6px 14px;border-radius:8px">🗑 Delete file</button>
       </div>
     </div>
-    <!-- Shown the first time a pitch is changed on Song Database / New Songs (the owner,
+    <!-- Shown the first time a pitch is changed on Song Database / Song Trials (the owner,
          2026-09-29: "I changed that pitch on maybe a hundred songs and then found out it was no
          good... other people are going to do it too"). Once per page load. -->
     <div id="kar-pitchwarn-pop" style="display:none;position:fixed;z-index:60;background:#1c2331;border:1px solid #b45309;border-radius:10px;padding:12px 14px;max-width:330px;box-shadow:0 6px 24px rgba(0,0,0,.65)">
       <div style="color:#fbbf24;font-size:12.5px;font-weight:700;margin-bottom:5px">This change is for one play only</div>
-      <div style="color:#cbd5e1;font-size:12px;line-height:1.45;margin-bottom:10px">Song Database and New Songs never save pitches. To save a pitch, set it on the singer's own list.</div>
+      <div style="color:#cbd5e1;font-size:12px;line-height:1.45;margin-bottom:10px">Song Database and Song Trials never save pitches. To save a pitch, set it on the singer's own list.</div>
       <div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap">
         <button type="button" id="kar-pitchwarn-list" onclick="karPitchWarnHide(); karSwitch('best', document.getElementById('kar-who'));" style="font-family:inherit;background:#047857;border:1px solid #10B981;color:#fff;cursor:pointer;font-size:12px;font-weight:700;padding:6px 12px;border-radius:8px">Open the list</button>
         <button type="button" onclick="karPitchWarnHide()" style="font-family:inherit;background:none;border:1px solid #334155;color:#94a3b8;cursor:pointer;font-size:12px;font-weight:600;padding:6px 12px;border-radius:8px">OK, just this once</button>
@@ -2091,7 +2091,7 @@ if ($KAR_LOCAL) {
     </div>
     <div id="kar-heads" style="display:flex;align-items:flex-end;gap:12px;margin-top:6px;padding:0 16px 0 23px;font-size:10.5px;font-weight:700;letter-spacing:.04em;line-height:1.3;text-transform:uppercase;color:#94a3b8">
       <span class="kar-sect kar-sect-a">
-      <span style="flex:0 0 auto;width:84px;text-align:center" title="The pitch the Play button uses. − / + change it a semitone at a time, or type a number. On Song Database and New Songs it always starts at 0 and is never saved — a one-time change for whatever gets played or queued next. On a singer's own list, it saves (gold = your saved pitch).">Pitch</span>
+      <span style="flex:0 0 auto;width:84px;text-align:center" title="The pitch the Play button uses. − / + change it a semitone at a time, or type a number. On Song Database and Song Trials it always starts at 0 and is never saved — a one-time change for whatever gets played or queued next. On a singer's own list, it saves (gold = your saved pitch).">Pitch</span>
       <span style="flex:0 0 auto;width:84px;text-align:center" title="Which of the selected singer’s lists this song is on: A for the songs they sing best, B for the next best, C for the rest. Click a letter to put the song there; click the lit letter again to take it off.">Singer<br>List</span>
       <span id="kar-h-del" style="flex:0 0 auto;width:48px;text-align:center" title="✕ takes the song off the selected singer's list. The file itself is not touched — to delete a file, click the song's name and use 🗑 Delete file.">Off<br>list</span>
       </span>
@@ -2171,7 +2171,7 @@ party</button>
     // Song quality: name -> [speed, pitch, sound, speedIsFirm, short reasons]. Each out of 10; null = could not be measured. (the owner, 2026-10-05)
     var KAR_SCORES = <?= json_encode((object)$_kjScores, JSON_UNESCAPED_UNICODE) ?>;
     var KAR_ASKED = <?= json_encode((object)$_kjAsked, JSON_UNESCAPED_UNICODE) ?>;
-    // 🆕 New Songs: any score below 8 gets a "Find a better one" button (the owner, 2026-12-24). It only asks; he still chooses before anything is swapped.
+    // 🆕 Song Trials: any score below 8 gets a "Find a better one" button (the owner, 2026-12-24). It only asks; he still chooses before anything is swapped.
     function karBetterHtml(full){
       var sc = karScoreOf(full);
       if (KAR_LOCAL || !sc || ![sc[0], sc[1], sc[2]].some(function(v){ return v !== null && v < 8; })) return '';
@@ -2229,7 +2229,7 @@ party</button>
       if (pop && !pop.contains(e.target)) pop.remove();
     }, true);
     // Per-singer pitch overrides, nested by person (2026-09-28) - only consulted while a
-    // specific singer's own list (karView === 'best') is showing; Song Database and New Songs
+    // specific singer's own list (karView === 'best') is showing; Song Database and Song Trials
     // always use the shared KAR_PITCH above, since there is no singer there to personalize for.
     var KAR_PITCH_BY = <?= json_encode((object)$_kjPitchBy, JSON_UNESCAPED_UNICODE) ?>;
     // Songs the download-time check thought you might already own → shown in 🆕 New only.
@@ -2357,7 +2357,7 @@ party</button>
     // singer only and not all of them" - different voices, different keys, same song). Only
     // a singer's OWN list (karView === 'best') ever looks at their personal override.
     function karPitchPersonalOn(){ return karView === 'best' && !!karWho; }
-    // Song Database and New Songs always show 0 - no saved override, no filename number either
+    // Song Database and Song Trials always show 0 - no saved override, no filename number either
     // (the owner, 2026-09-28: "always zero, ignore the filename" - there is no singer there to
     // own a saved pitch, so nothing should look saved or special-cased there at all; any edit
     // is a one-time thing for whatever gets played or queued right now, never remembered).
@@ -2419,21 +2419,62 @@ party</button>
     // "Other versions" (the owner, 2026-12-24: "a button that brings up all the other with the same name"). Same TITLE = the title's words appear in the other file name.
     var KAR_VERSIONS = false;   // false, or the song whose versions are on screen
     function karPlain(s){ return ' ' + String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim() + ' '; }
+    var KAR_ARTISTS = null, KAR_ARTISTS_N = -1, KAR_TAGS = {};
+    function karIsArtist(part){
+      var db = KAR_DATA.db || [];
+      if (KAR_ARTISTS_N !== db.length) {
+        KAR_ARTISTS = {}; KAR_ARTISTS_N = db.length;
+        db.forEach(function(n){ var p = String(n).split(/\s+[-–—]\s+/); if (p.length > 1) { var a = karPlain(p[0]); KAR_ARTISTS[a] = (KAR_ARTISTS[a] || 0) + 1; } });
+        var ends = {}; KAR_TAGS = {};
+        db.forEach(function(n){ var w = karPlain(String(n).replace(/\.[a-z0-9]{2,4}$/i, '').replace(/[\(\[][^\)\]]*[\)\]]/g, ' ')).trim().split(' '); if (w.length > 1) { var t = w[w.length - 1]; ends[t] = (ends[t] || 0) + 1; } });
+        Object.keys(ends).forEach(function(t){ if (ends[t] >= 15) KAR_TAGS[t] = 1; });
+      }
+      return (KAR_ARTISTS[karPlain(part)] || 0) >= 3;
+    }
     function karTitleKey(full){
       var parts = String(full).replace(/\.[a-z0-9]{2,4}$/i, '').replace(/[\(\[][^\)\]]*[\)\]]/g, ' ').split(/\s+[-–—]\s+/);
-      if (/karaoke|lyrics|academy/i.test(parts[0]) && parts.length > 2) parts.shift();
-      var t = karPlain(parts.length > 1 ? parts[1] : parts[0]);
+      if (/^party$/i.test(parts[0]) && parts.length > 2) parts = parts.slice(-2);   // "Party - Dance - … - Artist - Title"
+      else if (/karaoke|lyrics|academy/i.test(parts[0]) && parts.length > 2) parts.shift();
+      var at = parts.length > 1 ? 1 : 0;
+      if (at && karIsArtist(parts[1]) && !karIsArtist(parts[0])) at = 0;
+      var t = karPlain(parts[at]);
       t = t.replace(/ (con cori|senza cori|karaoke|testo|lyrics?|version|versione|instrumental|official|video|hd)(?= )/g, '').trim();
       return t.length >= 3 ? ' ' + t + ' ' : '';
     }
+    // Misspellings are forgiven (the owner, 2026-12-24): double letters count once (Azzurro = Azuro), and a word of 5+ letters may be off by one letter.
+    function karLoose(w){ return w.replace(/(.)\1+/g, '$1'); }
+    function karNear(a, b){
+      if (a === b) return true;
+      if (a.length < 5 || b.length < 4 || Math.abs(a.length - b.length) > 1) return false;
+      var i = 0; while (i < a.length && i < b.length && a[i] === b[i]) i++;
+      return a.slice(i + 1) === b.slice(i + 1) || a.slice(i + 1) === b.slice(i) || a.slice(i) === b.slice(i + 1)
+          || (a[i] === b[i + 1] && a[i + 1] === b[i] && a.slice(i + 2) === b.slice(i + 2));
+    }
     function karVersionsOf(full){
       var k = karTitleKey(full); if (!k) return [];
-      return (KAR_DATA.db || []).filter(function(n){ return n !== full && karPlain(n).indexOf(k) !== -1; });
+      var want = k.trim().split(' ').map(karLoose);
+      return (KAR_DATA.db || []).filter(function(n){
+        if (n === full) return false;
+        // A one-word title must BE the title part of the other name ("Azzurro" is not "Acqua Azzurra ..."); longer titles may sit anywhere.
+        if (want.length === 1) return String(n).replace(/\.[a-z0-9]{2,4}$/i, '').replace(/[\(\[][^\)\]]*[\)\]]/g, ' ').split(/\s*[-–—_|]\s+|\s+[-–—_|]\s*/).some(function(part){
+          var skip = ' csg testo karaoke lyrics lyric con cori senza version versione instrumental official video hd '
+                   + Object.keys(typeof KAR_BEST_BY === 'undefined' ? {} : KAR_BEST_BY).join(' ').toLowerCase() + ' ';
+          var w = karPlain(part).trim().split(' ').filter(function(x){ return x && !/^\d+$/.test(x); });
+          while (w.length && skip.indexOf(' ' + w[0] + ' ') !== -1) w.shift();
+          return !!w.length && karNear(want[0], karLoose(w[0])) && w.slice(1).every(function(x){ return skip.indexOf(' ' + x + ' ') !== -1 || KAR_TAGS[x]; });
+        });
+        var have = karPlain(n).trim().split(' ').map(karLoose);
+        for (var s = 0; s + want.length <= have.length; s++) {
+          var ok = true; for (var w = 0; w < want.length; w++) if (!karNear(want[w], have[s + w])) { ok = false; break; }
+          if (ok) return true;
+        }
+        return false;
+      });
     }
     function karVersionsHtml(full){
       var n = karVersionsOf(full).length;
-      if (!n) return ' <span style="margin-left:10px;font-size:12px;color:#64748b;font-weight:400">no other version</span>';
-      return ' <button type="button" class="kar-vers" data-song="' + karEscA(full) + '" title="Show this song and the others with the same title, with their quality scores" style="margin-left:10px;font-family:inherit;cursor:pointer;background:rgba(96,165,250,.12);border:1px solid #60a5fa;color:#bfdbfe;font-weight:700;font-size:12px;padding:3px 11px;border-radius:999px">Other versions (' + n + ')</button>';
+      if (!n) return '';
+      return ' <button type="button" class="kar-vers" data-song="' + karEscA(full) + '" title="Show this song and the others with the same title, with their quality scores" style="font-family:inherit;cursor:pointer;background:rgba(96,165,250,.12);border:1px solid #60a5fa;color:#bfdbfe;font-weight:700;font-size:11px;line-height:1.25;padding:3px 8px;border-radius:8px">Other<br>versions (' + n + ')</button>';
     }
     document.addEventListener('click', function(e){
       var b = e.target.closest ? e.target.closest('.kar-vers') : null; if (!b) return;
@@ -2499,7 +2540,7 @@ party</button>
       if (q) return 'search \u201C' + q + '\u201D';
       if (karView === 'best' && karWho && karTierShow) return karWho + '\u2019s list ' + ({1:'A',2:'B',3:'C'})[karTierShow];
       if (karView === 'best' && karWho) return karWho + '\u2019s songs';
-      if (karView === 'new') return 'New Songs';
+      if (karView === 'new') return 'Song Trials';
       return 'Song Database';
     }
     function karRunBarPaint(){
@@ -2748,7 +2789,7 @@ party</button>
       var cnt = 0;
       for (var p = 0; p < pairs.length; p++) if (pairs[p][1] === t) cnt++;
       if (cnt === 0) { alert('List ' + letter + ' is already empty for ' + karWho + '.'); return; }
-      if (!confirm('Remove all ' + cnt + ' of ' + karWho + '’s list ' + letter + ' songs from the list?\n\nThe songs stay in the Song Database — this only takes them off ' + karWho + '’s list ' + letter + '. They can be added back one at a time from the Song Database or New Songs.')) return;
+      if (!confirm('Remove all ' + cnt + ' of ' + karWho + '’s list ' + letter + ' songs from the list?\n\nThe songs stay in the Song Database — this only takes them off ' + karWho + '’s list ' + letter + '. They can be added back one at a time from the Song Database or Song Trials.')) return;
       var fd = new FormData();
       fd.append('form_type', 'karaoke_best_clear_tier');
       fd.append('person', karWho);
@@ -3026,10 +3067,10 @@ party</button>
           // Nothing but the row's place in the list on screen, counted fresh on every render —
           // sort, search or switch list and it starts at 1 again. It is a way to say "play 129"
           // out loud, not an identity: it deliberately has no tie to the song or the database.
-          + '<span class="kar-seq" style="flex:0 0 auto;display:inline-flex;align-items:center;gap:4px">' + upB
+          + '<span class="kar-seq" style="flex:0 0 auto;display:inline-flex;align-items:center;gap:4px' + (karView === 'new' ? ';flex-direction:column;width:100px' : '') + '">' + upB
           + '<span class="kar-num"' + (canOrder ? ' data-ord="1" data-i="' + i + '" title="Click the number, type the place you want, press Enter: the song jumps straight there."' : '') + ' style="flex:0 0 auto;width:40px;text-align:center;font-size:14px;font-weight:400;white-space:nowrap;' + (canOrder ? 'cursor:text;' : '')
           + 'font-variant-numeric:tabular-nums;color:' + ((pendHere || playing) ? '#D2AD6C' : '#e2e8f0') + '">'
-          + (pendHere ? karPend.to : (savedNo && savedNo[full] ? savedNo[full] : rowNo)) + '</span>' + dnB + '</span>'
+          + (pendHere ? karPend.to : (savedNo && savedNo[full] ? savedNo[full] : rowNo)) + '</span>' + dnB + (karView === 'new' ? karVersionsHtml(full) : '') + '</span>'
           // 460px fits 9 of every 10 real filenames on one line (measured: half are ≤45
           // characters, 90% ≤66); the long ones wrap to a second line rather than pushing
           // the Duplicate column out to the far right where it read as stranded.
@@ -3037,10 +3078,10 @@ party</button>
           // a separate ✎ column; the owner asked for it back, the row already has enough buttons.
           + '<span class="kar-name' + (karView === 'new' || KAR_VERSIONS ? ' kar-newname' : '') + '" data-i="' + i + '" title="Click to rename — this changes the REAL file name in the music folder" '
           + 'style="flex:0 0 auto;width:460px;word-break:break-word;font-size:13px;cursor:text;color:' + (playing ? '#D2AD6C;font-weight:700' : '#e2e8f0') + '">' + karEsc(name)
-          // 🆕 New also shows the three quality scores under the name (the owner, 2026-12-24: "we want to see the scores"). New Songs only - no score columns in the other lists. A click explains them (.kar-score).
+          // 🆕 New also shows the three quality scores under the name (the owner, 2026-12-24: "we want to see the scores"). Song Trials only - no score columns in the other lists. A click explains them (.kar-score).
           + ((karView === 'new' || KAR_VERSIONS) ? (karScoreOf(full)
-              ? '<div><span class="kar-score" data-song="' + karEscA(full) + '" title="Quality out of 10: speed, pitch, sound. Click to see why." style="cursor:pointer;font-size:12.5px;color:#94a3b8">Quality&nbsp; ' + karScoreHtml(full) + '</span>' + karBetterHtml(full) + (karView === 'new' ? karVersionsHtml(full) : '') + '</div>'
-              : '<div style="font-size:12px;color:#64748b;font-weight:400">Quality: not measured yet' + (karView === 'new' ? karVersionsHtml(full) : '') + '</div>') : '')
+              ? '<div><span class="kar-score" data-song="' + karEscA(full) + '" title="Quality out of 10: speed, pitch, sound. Click to see why." style="cursor:pointer;font-size:12.5px;color:#94a3b8">Quality&nbsp; ' + karScoreHtml(full) + '</span>' + karBetterHtml(full) + '</div>'
+              : '<div style="font-size:12px;color:#64748b;font-weight:400">Quality: not measured yet</div>') : '')
           + '</span>'
           // 🆕 New is the review bench, so it gets its own Duplicate column — what this
           // song looked like when it came down, side by side with the name.
@@ -3084,7 +3125,7 @@ party</button>
       try { karRunHeaderPaint(); } catch (e) { }
       setTimeout(karQMark, 0);
       var versTop = karRenderedView === 'vers' ? '<div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;padding:6px 8px;color:#bfdbfe;font-size:13.5px;font-weight:700">This song first, then the others with the same title. To delete one, click its name.'
-          + '<button type="button" onclick="karSwitch(\'new\', document.getElementById(\'kar-chip-new\'))" style="font-family:inherit;cursor:pointer;background:#1e293b;border:1px solid #60a5fa;color:#bfdbfe;border-radius:999px;padding:4px 12px;font-size:12.5px;font-weight:700">&larr; Back to New Songs</button></div>' : '';
+          + '<button type="button" onclick="karSwitch(\'new\', document.getElementById(\'kar-chip-new\'))" style="font-family:inherit;cursor:pointer;background:#1e293b;border:1px solid #60a5fa;color:#bfdbfe;border-radius:999px;padding:4px 12px;font-size:12.5px;font-weight:700">&larr; Back to Song Trials</button></div>' : '';
       listEl.innerHTML = out.length ? (versTop + out.join('') + karSimpleYtFoot(q))
         : (karView === 'best' && !src.length
            ? '<p style="color:#94a3b8;font-size:13px">' + karEsc(karWho) + '’s list is empty — open 🗂 Song Database and click the ☆ on their songs to build it.</p>'
@@ -3665,7 +3706,7 @@ party</button>
           karQMark();
           var qpn = document.getElementById('kar-q-panel');
           if (qpn && qpn.style.display === 'none' && window.innerWidth >= 1100) { var lq = document.getElementById('kar-list'), tq = lq ? lq.scrollTop : 0; karQToggle(); if (lq) lq.scrollTop = tq; }
-          // Song Database and New Songs never remember a pitch bump - it was only ever for
+          // Song Database and Song Trials never remember a pitch bump - it was only ever for
           // this one add, now used, so the box goes back to 0 right away (the owner, 2026-09-28:
           // "if they sing the song, that should be reset back to zero"). Play resets by way of
           // its own re-render; Queue has none, so it resets the row directly here.
@@ -3865,7 +3906,7 @@ party</button>
         alert('Pitch must be a whole number between -12 and +12.');
         return;
       }
-      // Song Database and New Songs never save anything - always zero, and a typed number is
+      // Song Database and Song Trials never save anything - always zero, and a typed number is
       // strictly for whatever gets played or queued right now (the owner, 2026-09-28: "always
       // zero... if they sing the song, that should be reset back to zero"). The dashed border
       // marks it as a one-time change, never the gold "saved" one - it never was saved. Play
@@ -3937,7 +3978,7 @@ party</button>
     // Remembered per browser, exactly like the QMidi switch. Default is COMPLETE, so
     // nothing changes for anyone until it is deliberately turned on.
     // the owner, 2026-09-18: "we can now hide the Complete button. Don't delete it yet. Just hide
-    // it." Simple now carries New Songs, Seq, Delete and the whole Guide, so the switch is
+    // it." Simple now carries Song Trials, Seq, Delete and the whole Guide, so the switch is
     // clutter rather than a choice. NOTHING was removed - flip this one flag back to true and the
     // switch reappears and the remembered value is honoured again.
     var KAR_MODE_SWITCH = false;
@@ -4477,7 +4518,7 @@ function karPickFolder(){
           + '<span style="flex:1;height:9px;border-radius:4px;background:#334155"></span></div>';
         el.innerHTML = ghost + ghost
           + '<p style="color:#64748b;font-size:12px;margin:6px 0 0;text-align:center">Nothing downloading right now. '
-          + 'Songs that arrived are under <b style="color:#c084fc">🆕 New Songs</b>; anything that failed stays here, in red.</p>';
+          + 'Songs that arrived are under <b style="color:#c084fc">🆕 Song Trials</b>; anything that failed stays here, in red.</p>';
         karDlHasSeen = true;
         return;
       }
@@ -4703,10 +4744,10 @@ function karPickFolder(){
         KAR_SY_GOT[i] = 1;
         var l = document.getElementById('kar-list'), top = l ? l.scrollTop : 0;
         karSimpleYtRender(); if (l) l.scrollTop = top;
-        // It lands in 🆕 New Songs once it finishes — no card, no Play button (removed
+        // It lands in 🆕 Song Trials once it finishes — no card, no Play button (removed
         // 2026-09-27: he wants to rename it and set its key before it's ever played, not
         // have it offered "ready to play" the moment it arrives). karArrPoll below still
-        // tracks it silently, only to keep 🆕 New Songs current.
+        // tracks it silently, only to keep 🆕 Song Trials current.
         karArrAdd(h.url, h.title);
         karDlGo().then(karArrPoll);
       }).catch(function(){ btn.disabled = false; btn.textContent = 'Get this one';
@@ -4800,7 +4841,7 @@ function karPickFolder(){
     // the owner, 2026-09-27: removed the "ready to play" card this used to show the moment a
     // download landed (his own request from 2026-09-18, reversed now that he actually has
     // two due-diligence steps to do first — rename it, decide its key — before it should be
-    // played at all). 🆕 New Songs is the one place a fresh download shows up; this is now
+    // played at all). 🆕 Song Trials is the one place a fresh download shows up; this is now
     // just a silent watcher that keeps that list's count current without drawing anything or
     // offering to play it. No card, no Play button, nothing to dismiss.
     var KAR_ARR = {}, KAR_ARR_TIMER = null;
@@ -4823,7 +4864,7 @@ function karPickFolder(){
             if (row.status === 'Done'){ a.status = 'Done'; landed = true; }
             else if (row.status === 'Error'){ a.status = 'Error'; }
           });
-          if (landed) karNewRefresh();   // keeps 🆕 New Songs current — nothing rendered here
+          if (landed) karNewRefresh();   // keeps 🆕 Song Trials current — nothing rendered here
         }).catch(function(){});
       }, 2500);
     }
@@ -4984,7 +5025,7 @@ function karPickFolder(){
         if (!d.ok) { alert('Could not start' + (d.error ? ': ' + d.error : '') + '.'); return; }
         if (!d.started) {
           var el = document.getElementById('kar-dl-list');
-          el.innerHTML = '<p style="color:#D2AD6C;font-size:12.5px;margin:4px 0 0">Nothing is waiting to download. Songs added earlier have already been downloaded — they are in the Song Database and under 🆕 New Songs.</p>';
+          el.innerHTML = '<p style="color:#D2AD6C;font-size:12.5px;margin:4px 0 0">Nothing is waiting to download. Songs added earlier have already been downloaded — they are in the Song Database and under 🆕 Song Trials.</p>';
           karNewRefresh();
           return;
         }
@@ -4992,7 +5033,7 @@ function karPickFolder(){
       }).catch(function(){ alert('Network error — the download was not started.'); });
     }
     function karDlClear(){
-      if (!confirm('Empty the download list?\n\nClears the links still waiting and any that failed. Songs that already arrived are untouched — they stay in your library and under 🆕 New Songs. A download in progress keeps going.')) return;
+      if (!confirm('Empty the download list?\n\nClears the links still waiting and any that failed. Songs that already arrived are untouched — they stay in your library and under 🆕 Song Trials. A download in progress keeps going.')) return;
       var fd = new FormData(); fd.append('form_type', 'karaoke_dl_clear');
       fetch(KAR_API, {method:'POST', body: fd}).then(function(r){ return r.json(); }).then(function(d){
         if (!d.ok) { alert('Could not clear the list.'); return; }
@@ -5420,13 +5461,13 @@ function karPickFolder(){
       var n = document.getElementById('kar-new-count');
       if (n) n.textContent = KAR_DATA.new.length;
     }
-    // "I have 10 songs in New Songs and I check them already, and they're all good" — so the
+    // "I have 10 songs in Song Trials and I check them already, and they're all good" — so the
     // whole bench clears in one click (the owner, 2026-09-20). It confirms first and says plainly
     // that nothing is deleted, because "clear the list" is the kind of phrase that reads like it.
     function karCheckedAll(){
       var n = (KAR_DATA.new || []).length;
       if (!n) return;
-      if (!confirm('Take all ' + n + ' song' + (n === 1 ? '' : 's') + ' off the New Songs list?\n\n'
+      if (!confirm('Take all ' + n + ' song' + (n === 1 ? '' : 's') + ' off the Song Trials list?\n\n'
                  + 'They stay in your song database exactly as they are — nothing is deleted, renamed '
                  + 'or removed from anyone\u2019s list. This only empties the review list.')) return;
       var b = document.getElementById('kar-chk-all');
@@ -5469,8 +5510,8 @@ function karPickFolder(){
           if (karActPrev && karActPrev[r.id] && karActPrev[r.id] !== r.status) {
             if (r.status === 'Done') {
               karActDone[r.id] = { until: now + 120000, msg: r.requested_by
-                ? '✅ <b>' + karEsc(name) + '</b> is ready — <b>' + karEsc(r.requested_by) + '</b> is in line to sing it. It is under 🆕 New Songs.'
-                : '✅ <b>' + karEsc(name) + '</b> is in the Song Database and under 🆕 New Songs.' };
+                ? '✅ <b>' + karEsc(name) + '</b> is ready — <b>' + karEsc(r.requested_by) + '</b> is in line to sing it. It is under 🆕 Song Trials.'
+                : '✅ <b>' + karEsc(name) + '</b> is in the Song Database and under 🆕 Song Trials.' };
               if (r.requested_by) queueChanged = true;
             } else if (r.status === 'Error') {
               // Not requested_by-gated any more (2026-09-27): this used to be the ONLY
@@ -6018,7 +6059,7 @@ function karSetCompact(on){
   var KAR_TIPS = [
     ['#kar-chip-db', 'Song Database',
      'This is the complete song database: every song Cantoria can play. Find any song here and add it to a singer’s list with A, B or C — first choose the singer in the Singer box. You can also change the pitch in this view, but the change applies to one play only. Permanent pitch changes are made in the singer’s own list.'],
-    ['#kar-chip-new', 'New Songs',
+    ['#kar-chip-new', 'Song Trials',
      'New downloads wait here until you have checked them: the name, the key, the quality scores and any possible duplicate. These songs are also in the Song Database — they are the same songs, not copies, so renaming one here renames it there too. Press ✓ Checked when a song is done and it leaves this list.',
      'Click the name to see all of this singer’s songs, lists A, B and C together. The small arrow at the right changes the singer or adds a new one. Pitch changes made in a singer’s list are remembered for that singer only.'],
     ['#kar-drum', 'Which list',
@@ -6033,9 +6074,9 @@ function karSetCompact(on){
     ['#kar-sm-list', 'Search: Song Database',
      'Search the songs already on this Mac. When you find the one you want, press Queue on its row to put it in the singing queue, or Play to sing it now.'],
     ['#kar-sm-yt', 'Search: YouTube',
-     'Find a song you do not have yet. Choose a version and Cantoria downloads it, names it, checks it plays with a picture, and adds it to the Song Database — where it also appears under New Songs. From there, press Queue on its row to put it in the singing queue.'],
+     'Find a song you do not have yet. Choose a version and Cantoria downloads it, names it, checks it plays with a picture, and adds it to the Song Database — where it also appears under Song Trials. From there, press Queue on its row to put it in the singing queue.'],
     ['#kar-sm-link', 'Search: Link',
-     'Paste a YouTube address someone sent you, and Cantoria downloads that exact version into the library. Once it arrives under New Songs, press Queue on its row to put it in the singing queue.'],
+     'Paste a YouTube address someone sent you, and Cantoria downloads that exact version into the library. Once it arrives under Song Trials, press Queue on its row to put it in the singing queue.'],
     ['#kar-mode-s', 'Simple',
      'Strips the screen back to search, pitch, play and stop — for singers who simply want to sing.'],
     ['#kar-mode-c', 'Complete',

@@ -181,7 +181,7 @@ const KAR_SCHEMA = [
         updated_at TEXT DEFAULT (datetime('now','localtime')))",
     // Per-singer pitch overrides (the owner, 2026-09-28: "can the pitch be associated with a
     // singer only and not all of them" - different voices, different keys, on the same song).
-    // karaoke_pitches above stays the shared default shown on Song Database/New Songs, where
+    // karaoke_pitches above stays the shared default shown on Song Database/Song Trials, where
     // there is no singer to personalize for; this table only matters on a singer's own list.
     "CREATE TABLE IF NOT EXISTS karaoke_pitches_singer (
         person   TEXT NOT NULL,
