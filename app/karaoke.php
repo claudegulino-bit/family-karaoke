@@ -458,7 +458,9 @@ require_once __DIR__ . '/karaoke_backend.php';
 $KAR_LOCAL = kar_is_local();
 // A Mac's own Cantoria measures the quality of its own songs, quietly in the background (cantoria_quality.py; one copy at a time).
 if ($KAR_LOCAL && is_file(__DIR__ . '/cantoria_quality.py')) {
-    @exec('cd ' . escapeshellarg(__DIR__) . ' && nohup /usr/bin/python3 cantoria_quality.py >> song_quality.log 2>&1 </dev/null &');
+    // ⚠ `;` not `&&` before nohup: `a && b &` leaves a shell holding PHP's pipe until b ends. The check waits while a
+    // song plays, so the page hung, PHP killed the whole server after 30+2 s, and the player closed with it (2026-12-26).
+    @exec('cd ' . escapeshellarg(__DIR__) . ' || exit; nohup /usr/bin/python3 cantoria_quality.py >> song_quality.log 2>&1 </dev/null &');
     if (isset($_GET['kar_scores'])) {
         $o = []; foreach ((array)json_decode((string)@file_get_contents(__DIR__ . '/song_scores_local.json'), true) as $n => $e) { if (isset($e['s'])) $o[$n] = $e['s']; }
         $c = []; foreach ((array)json_decode((string)@file_get_contents(__DIR__ . '/song_candidates.json'), true) as $n => $e) { if (!empty($e['hits'])) $c[$n] = $e['hits']; }
