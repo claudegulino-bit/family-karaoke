@@ -160,7 +160,7 @@ if [ -d "$SRC/announcer" ]; then
   mkdir -p "$DEST/announcer/assets"
   cp -R "$SRC/announcer/." "$DEST/announcer/"
 fi
-chmod +x "$DEST/start.command" "$DEST/restart_server.sh" "$DEST/update.sh" 2>/dev/null || true
+chmod +x "$DEST/start.command" "$DEST/restart_server.sh" "$DEST/update.sh" "$DEST/phone_setup.command" 2>/dev/null || true
 ok "version $(cat "$DEST/VERSION" 2>/dev/null) — in $DEST"
 
 # ---------------------------------------------------------------- 3 · the songs

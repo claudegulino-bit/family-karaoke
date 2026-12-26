@@ -48,7 +48,7 @@ if [ -d "$SRC/announcer" ]; then
 fi
 # The settings file is yours. It is only ever created, never overwritten.
 [ -f "$DEST/karaoke_standalone.json" ] || cp "$SRC/karaoke_standalone.example.json" "$DEST/karaoke_standalone.json"
-chmod +x "$DEST/start.command" "$DEST/restart_server.sh" "$DEST/update.sh" 2>/dev/null || true
+chmod +x "$DEST/start.command" "$DEST/restart_server.sh" "$DEST/update.sh" "$DEST/phone_setup.command" 2>/dev/null || true
 
 # THE ANNOUNCER VOICE, added to an already-installed Mac by its own next update (2026-09-26).
 # Runs ONCE — the moment the voice engine is already working, this whole block is a single

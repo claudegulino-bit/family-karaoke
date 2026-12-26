@@ -974,6 +974,7 @@ if ($KAR_LOCAL) {
 <body>
 <?php /* casAI-only extras (the ← Projects button): a file that exists only on the casAI server and is never published. */ if (!$KAR_LOCAL && is_file(__DIR__ . '/karaoke_casai_extras.php')) include __DIR__ . '/karaoke_casai_extras.php'; ?>
 <div class="kar-wrap">
+  <div id="kar-job" style="display:none;background:#FFF3AE;color:#1f2937;border-radius:8px;padding:8px 12px;margin-bottom:8px;font-size:15px"></div>
   <div id="kar-head" style="display:flex;align-items:baseline;gap:10px;margin-bottom:10px;flex-wrap:wrap">
     <div style="margin:0">
       <h1 style="margin:0;font-size:22px;font-weight:800;color:#f3f4f6;letter-spacing:.01em">🎤 Cantoria</h1>
@@ -1170,11 +1171,13 @@ if ($KAR_LOCAL) {
       <div class="kar-mb-menu" data-for="ipad" style="min-width:320px">
         <div class="kar-mb-note" id="kar-mb-ipad-status">Checking&hellip;</div>
         <div class="kar-mb-sep"></div>
+        <button type="button" class="kar-mb-item" onclick="karMb(function(){karPhoneSetup()})">Set up an iPhone or iPad<small>The steps, one by one</small></button>
         <button type="button" class="kar-mb-item" onclick="karMb(function(){karIpadGo()})">Prepare songs for the iPad on this Mac<small>Makes the changed pitch songs, checks them, and sends them to the server. This Mac also does it by itself every night at 3:20.</small></button>
-        <div class="kar-mb-note"><b>Update the iPad:</b> on the iPad, tap <b>Check for new songs</b> to bring the changes over.</div>
+        <div class="kar-mb-note"><b>Update the iPad:</b> tap the <b>blue refresh arrow</b> (on the older iPad version, <b>Check for new songs</b>).</div>
       </div>
       <?php endif; ?>
       <div class="kar-mb-menu" data-for="help">
+        <button type="button" class="kar-mb-item" onclick="karMb(function(){karPhoneSetup()})">Set up an iPhone or iPad<small>The steps, one by one</small></button>
         <button type="button" class="kar-mb-item" id="kar-mb-guide" onclick="karMb(function(){karGuideToggle()})">User guide<small>How to use Cantoria</small></button>
         <button type="button" class="kar-mb-item" id="kar-mb-tech" onclick="karMb(function(){karGuideTech()})">Technical<small>Installing, updates, configuration<?= $KAR_LOCAL ? '' : ', the Macs and remote help' ?></small></button>
         <?php if (!$KAR_LOCAL): ?>
@@ -1380,6 +1383,7 @@ if ($KAR_LOCAL) {
         $_karCards[] = ['downloads', $_num('Searching for a song'), 'Your songs, YouTube, or a pasted link, and how they connect.', 'Using it'];
         $_karCards[] = ['while', $_num('While it is playing'),  'Live controls: pitch, speed, restart and stop.', 'Using it'];
         $_karCards[] = ['songs', $_num('Managing songs'),       'Lists A, B and C, each singer\'s key and photo, and how songs reach the iPad.', 'Using it'];
+        $_karCards[] = ['phonesetup', $_num('Set up an iPhone or iPad'), 'Put Cantoria on a phone or tablet, step by step.', 'Using it'];
         $_karCards[] = ['party', $_num('Party controls'),       'The singing queue, guest requests and downloads.', 'At a party'];
         // The three party panels each get a card of their own. Their words live HERE and
         // nowhere else — the floating "?" beside each panel borrows this same text rather
@@ -1531,6 +1535,27 @@ if ($KAR_LOCAL) {
         </div>
 
         <?php if (!$KAR_LOCAL && function_exists('cantoria_help_body')) cantoria_help_body($pdo ?? null, is_file('/var/www/your-server/CANTORIA_VERSION') ? trim((string)@file_get_contents('/var/www/your-server/CANTORIA_VERSION')) : ''); ?>
+
+        <div class="kar-gs" id="kar-gs-phonesetup" style="display:none">
+          <h3 style="margin:0 0 8px;font-size:14.5px;font-weight:800;color:#D2AD6C">Set up an iPhone or iPad</h3>
+          <p style="margin:0 0 10px;color:#cbd5e1">The steps are the same for both. The computer where Cantoria is installed must be on during the whole setup.</p>
+          <ol style="margin:0 0 10px;padding-left:22px">
+            <li style="margin-bottom:8px"><b style="color:#D2AD6C">Install Tailscale on the computer</b> &ndash; download <b>Tailscale</b> from the App Store (free). Open it, follow the prompts, tapping <b>Allow</b> when asked, and sign in (for example, with your Google account, or an email and password).</li>
+            <li style="margin-bottom:8px"><b style="color:#D2AD6C">Keep computer from going to sleep (laptop)</b> &ndash; open <b>System Settings</b>, choose <b>Battery</b>, then <b>Options</b>, and turn on <b>Prevent automatic sleeping on power adapter when the display is off</b>. Leave the laptop plugged in.</li>
+            <li style="margin-bottom:8px"><b style="color:#D2AD6C">Keep computer from going to sleep (desktop)</b> &ndash; open <b>System Settings</b>, choose <b>Energy</b>, and turn on <b>Prevent automatic sleeping when the display is off</b>.</li>
+            <li style="margin-bottom:8px"><b style="color:#D2AD6C">Install Tailscale app</b> &ndash; on the phone or iPad, download <b>Tailscale</b> from the App Store (free). Open it and follow the prompts, tapping <b>Allow</b> when asked.</li>
+            <li style="margin-bottom:8px"><b style="color:#D2AD6C">Sign in to Tailscale</b> &ndash; from your iPad or iPhone, sign in the same way you signed in on the computer (for example, with the same Google account, or the same email and password). Check that it says <b>Connected</b>.</li>
+            <li style="margin-bottom:8px"><b style="color:#D2AD6C">Show the QR code</b> &ndash; on the computer, click <a href="http://127.0.0.1:8890/square" target="_blank" rel="noopener" style="display:inline-block;border:1px solid #D2AD6C;color:#D2AD6C;border-radius:7px;padding:2px 12px;font-weight:800;text-decoration:none">Show the QR code</a><br>
+              <span style="color:#94a3b8;font-size:12.5px">The button works only on the computer where Cantoria is installed.<?php if ($KAR_LOCAL): ?> The first time, open the Cantoria folder and double-click <b>phone_setup.command</b> instead (if it is not there, press <b>Update</b> first).<?php endif; ?></span></li>
+            <li style="margin-bottom:8px"><b style="color:#D2AD6C">Scan the QR code</b> &ndash; on the phone or iPad, open the <b>Camera</b> and point it at the QR code (do not take a picture). Tap the yellow link that appears. This sets up Cantoria on your phone or iPad. Next, add the icon so you can open it again anytime.</li>
+            <li><b style="color:#D2AD6C">Add Cantoria icon</b> &ndash; put the Cantoria icon on your Home Screen, so you can start Cantoria going forward:
+              <ul style="margin:4px 0 0;padding-left:18px">
+                <li>Tap <b>Share</b> (the box with an arrow pointing up). On an iPad it is at the top right; on an iPhone it is at the bottom (if you do not see it, tap <b>&bull;&bull;&bull;</b> first).</li>
+                <li>Scroll down and tap <b>Add to Home Screen</b>, then tap <b>Add</b>.</li>
+              </ul></li>
+          </ol>
+          <p style="margin:0;color:#94a3b8;font-size:12.5px">Whoever uses that icon sees this computer's lists and can change them, so only set up a device you trust.</p>
+        </div>
 
         <div class="kar-gs" id="kar-gs-setup" style="display:none">
           <h3 style="margin:0 0 8px;font-size:14.5px;font-weight:800;color:#D2AD6C">Installing Cantoria on another Mac</h3>
@@ -2809,6 +2834,11 @@ party</button>
       else if (st.state === 'failed' && lr) { var f = (lr.failed || []).length; txt = '📱 iPad: ⚠ last update — ' + (f ? f + ' song(s) failed' : (lr.error || 'problem')) + ' — tell Claude'; col = '#f87171'; show = true; }
       else if (lr && lr.at && (Date.now() - new Date(lr.at).getTime()) < 180000) { txt = '📱 iPad: ✓ done — ' + (lr.built || 0) + ' made' + (lr.retired ? ', ' + lr.retired + ' retired' : '') + '. On the iPad, tap Check for new songs.'; col = '#34d399'; show = true; }
       el.textContent = txt; el.style.color = col; el.style.display = show ? '' : 'none';
+      var job = document.getElementById('kar-job');   // the message at the top while copies are being made (Claude, 2026-12-25)
+      if (job) {
+        var x = ageS < 240 ? st.extra : null, jt = x ? '⏳ Making lowered copies: ' + x.done + ' of ' + x.total + ' done — leave the laptop on.' : (ageS < 240 && st.state === 'working' ? '⏳ Making lowered copies now — leave the laptop on.' : '');
+        job.textContent = jt; job.style.display = jt ? '' : 'none';
+      }
       if (nb) { nb.textContent = waiting; nb.style.display = (waiting && !busy) ? '' : 'none'; }
       var mb = document.getElementById('kar-mb-ipad-n'); if (mb) { mb.textContent = waiting; mb.style.display = (waiting && !busy) ? '' : 'none'; }
       if (b) { b.disabled = busy; b.style.opacity = busy ? '.55' : '1'; b.title = tip; }
@@ -4533,6 +4563,7 @@ function karPickFolder(){
       if (!open) karPanelShow('kar-guide-panel');
       karGuideApplyMode(m);
     }
+    function karPhoneSetup(){ karGuideGoto('phonesetup'); }
     function karGuideToggle(){ karGuideShow('user'); }
     function karGuideTech(){ karGuideShow('tech'); }
     // Opens the panel straight at one card, in whichever section that card belongs to.
