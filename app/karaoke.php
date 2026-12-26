@@ -3024,6 +3024,8 @@ party</button>
     window.addEventListener('resize', karFitList);
 
     function karRender(){
+      var ae = document.activeElement;   // never redraw under a number being typed
+      if (ae && ae.tagName === 'INPUT' && ae.closest && ae.closest('#kar-list .kar-num') && !ae.hasAttribute('data-done')) return;
       var listEl = document.getElementById('kar-list');
       if (!listEl) return;
       var q = (document.getElementById('kar-search').value || '').toLowerCase();
@@ -3160,7 +3162,7 @@ party</button>
           // sort, search or switch list and it starts at 1 again. It is a way to say "play 129"
           // out loud, not an identity: it deliberately has no tie to the song or the database.
           + '<span class="kar-seq" style="flex:0 0 auto;display:inline-flex;align-items:center;gap:4px">' + upB
-          + '<span class="kar-num"' + (canOrder ? ' data-ord="1" data-i="' + i + '" title="Click the number, type the place you want, press Enter: the song jumps straight there."' : '') + ' style="flex:0 0 auto;width:40px;text-align:center;font-size:14px;font-weight:400;white-space:nowrap;' + (canOrder ? 'cursor:text;' : '')
+          + '<span class="kar-num"' + (canOrder ? ' data-ord="1" data-i="' + i + '" title="Click the number and type the place you want: the song jumps straight there. Esc cancels."' : '') + ' style="flex:0 0 auto;width:40px;text-align:center;font-size:14px;font-weight:400;white-space:nowrap;' + (canOrder ? 'cursor:text;' : '')
           + 'font-variant-numeric:tabular-nums;color:' + ((pendHere || playing) ? '#D2AD6C' : '#e2e8f0') + '">'
           + (pendHere ? karPend.to : (savedNo && savedNo[full] ? savedNo[full] : rowNo)) + '</span>' + dnB + '</span>'
           // 460px fits 9 of every 10 real filenames on one line (measured: half are ≤45
@@ -3725,7 +3727,7 @@ party</button>
         numB.textContent = ''; numB.appendChild(inp);
         var doneN = false;
         var finishN = function(commit){
-          if (doneN) return; doneN = true;
+          if (doneN) return; doneN = true; inp.setAttribute('data-done', '1');
           var want = parseInt(inp.value, 10);
           if (commit && isFinite(want) && want >= 1) {
             want = Math.min(want, namesN.length);
@@ -3734,7 +3736,8 @@ party</button>
           var lN = document.getElementById('kar-list'), stN = lN ? lN.scrollTop : 0; karRender(); if (lN) lN.scrollTop = stN;
         };
         inp.addEventListener('keydown', function(e){ if (e.key === 'Enter') { e.preventDefault(); finishN(true); } else if (e.key === 'Escape') { e.preventDefault(); finishN(false); } });
-        inp.addEventListener('blur', function(){ finishN(false); });
+        // A typed number counts however you leave the box: Enter, Tab or a click elsewhere. Only Esc cancels. Untouched = nothing moves.
+        inp.addEventListener('blur', function(){ finishN(true); });
         inp.focus(); inp.select();
         return;
       }
