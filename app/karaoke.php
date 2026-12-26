@@ -980,10 +980,8 @@ if ($KAR_LOCAL) {
       <h1 style="margin:0;font-size:22px;font-weight:800;color:#f3f4f6;letter-spacing:.01em">🎤 Cantoria</h1>
     </div>
     <?php if ($KAR_LOCAL): ?>
-    <?php if ($KAR_HOST !== ''): ?><span title="The Mac this Cantoria is running on — its speakers, its songs, its singers" style="align-self:center;display:inline-flex;align-items:center;gap:6px;background:rgba(210,173,108,.14);border:1px solid #D2AD6C;color:#D2AD6C;font-size:13px;font-weight:700;padding:4px 12px;border-radius:999px;white-space:nowrap">🖥 <?= h($KAR_HOST) ?></span><?php endif; ?>
+    <?php if ($KAR_HOST !== '' && !($KAR_LOCAL && !empty((json_decode((string)@file_get_contents(__DIR__ . '/karaoke_standalone.json'), true) ?: [])['dev_url']))): ?><span title="The Mac this Cantoria is running on — its speakers, its songs, its singers" style="align-self:center;display:inline-flex;align-items:center;gap:6px;background:rgba(210,173,108,.14);border:1px solid #D2AD6C;color:#D2AD6C;font-size:13px;font-weight:700;padding:4px 12px;border-radius:999px;white-space:nowrap">🖥 <?= h($KAR_HOST) ?></span><?php endif; ?>
     <span id="kar-head-sub" style="color:#64748b;font-size:12.5px">everything runs on this Mac — nothing to sign in to</span>
-    <?php else: ?>
-    <span style="color:#64748b;font-size:12.5px"><a href="/app.php" style="color:#60A5FA;text-decoration:none">← back to casAI</a></span>
     <?php endif; ?>
   </div>
   <?php
@@ -1021,6 +1019,7 @@ if ($KAR_LOCAL) {
   // this page. Throttled inside, and silent if this install shares nothing.
   if ($KAR_LOCAL && $pdo) { try { kar_fix_name_forms($pdo); } catch (Throwable $e) { } }   // accent forms → this library's spelling (2026-12-14)
   if ($KAR_LOCAL && $pdo) { try { kar_sync($pdo); } catch (Throwable $e) { /* never block the party */ } }
+  if ($KAR_LOCAL && $pdo && function_exists('kar_listsync')) { kar_listsync($pdo, 4); }   // show the latest lists on every refresh
   $_kjBestBy  = $pdo ? kar_best_lists($pdo) : [];
   $_kjWho     = kar_best_default($_kjBestBy, $pdo);   // whose list opens first — never a hardcoded name
   // Stored working pitches (the editable pitch box) — override the filename pitch on ▶ plays.
@@ -1142,6 +1141,17 @@ if ($KAR_LOCAL) {
     </style>
     <div id="kar-menubar" role="menubar">
       <span class="kar-mb-t">Cantoria</span>
+      <?php /* Which copy am I in, and one click to the other (2026-12-26). The same two-part switch in the same spot on both; the one you are in is lit. A standalone copy shows it only when its own settings name the casAI address. */
+        $_envCfg = $KAR_LOCAL ? (json_decode((string)@file_get_contents(__DIR__ . '/karaoke_standalone.json'), true) ?: []) : [];
+        $_envTo  = $KAR_LOCAL ? (string)($_envCfg['dev_url'] ?? '') : 'http://localhost:8899/karaoke.php';
+        if (preg_match('#^https?://#', $_envTo)):
+          $_envOn  = 'display:inline-block;box-sizing:border-box;width:104px;height:26px;line-height:24px;text-align:center;border-radius:7px;font-size:11.5px;font-weight:800;text-decoration:none;color:#111;';
+          $_envOff = 'display:inline-block;box-sizing:border-box;width:104px;height:26px;line-height:24px;text-align:center;border-radius:7px;font-size:11.5px;font-weight:800;text-decoration:none;color:#94a3b8;border:1px solid #475569;'; ?>
+      <span id="kar-env" style="display:inline-flex;gap:6px;margin:0 14px 0 2px;white-space:nowrap">
+        <?php if ($KAR_LOCAL): ?><a href="<?= h($_envTo) ?>" style="<?= $_envOff ?>" title="Go to casAI, where changes are made">casAI - Dev</a><span style="<?= $_envOn ?>background:#B7E4C6;border:1px solid #B7E4C6" title="You are on the MacBook Pro copy, the approved one">MacBook Pro</span>
+        <?php else: ?><a href="/app.php" style="<?= $_envOn ?>background:#FFF3AE;border:1px solid #FFF3AE" title="You are on casAI, where changes are made. Click to go back to casAI.">casAI - Dev</a><a href="<?= h($_envTo) ?>" style="<?= $_envOff ?>" title="Go to the MacBook Pro copy (on the computer that plays the songs)">MacBook Pro</a><?php endif; ?>
+      </span>
+      <?php endif; ?>
       <button type="button" class="kar-mb-btn" data-menu="singers" id="kar-mb-singers">Singers &#9662;</button>
       <button type="button" class="kar-mb-btn" data-menu="queue" style="display:none">Queue &#9662;<span id="kar-mb-q-n" class="kar-mb-badge" style="display:none"></span></button>
       <button type="button" class="kar-mb-btn" data-menu="qr">Guest QR &#9662;</button>
@@ -1171,7 +1181,6 @@ if ($KAR_LOCAL) {
       <div class="kar-mb-menu" data-for="ipad" style="min-width:320px">
         <div class="kar-mb-note" id="kar-mb-ipad-status">Checking&hellip;</div>
         <div class="kar-mb-sep"></div>
-        <button type="button" class="kar-mb-item" onclick="karMb(function(){karPhoneSetup()})">Set up an iPhone or iPad<small>The steps, one by one</small></button>
         <button type="button" class="kar-mb-item" onclick="karMb(function(){karIpadGo()})">Prepare songs for the iPad on this Mac<small>Makes the changed pitch songs, checks them, and sends them to the server. This Mac also does it by itself every night at 3:20.</small></button>
         <div class="kar-mb-note"><b>Update the iPad:</b> tap the <b>blue refresh arrow</b> (on the older iPad version, <b>Check for new songs</b>).</div>
       </div>
@@ -1187,6 +1196,17 @@ if ($KAR_LOCAL) {
         <?php endif; ?>
       </div>
     </div>
+    <script>
+    /* Lay the top bar out while the page is still loading, so nothing jumps up or down afterwards (2026-12-26). */
+    (function(){ try { if (localStorage.getItem('kar_compact') === '0') return; } catch (e) {}
+      var page = document.getElementById('karaoke-page'), head = document.getElementById('kar-head'), bar = document.getElementById('kar-menubar');
+      if (!page || !head || !bar) return;
+      page.classList.add('kar-compact');
+      var lab = bar.querySelector('.kar-mb-t');
+      [].slice.call(head.children).forEach(function(c, i){ c._kIdx = i; c._kHead = true; if (c.tagName === 'SPAN') c.classList.add('kar-hm'); bar.insertBefore(c, lab); });
+      head.style.display = 'none';
+    })();
+    </script>
     <!-- ONE row of pills, every control the same height. the owner, 2026-09-18, looking at the two
          white bars and the 56px tiles: "I don't really like them... hopefully the smaller sizes,
          but more fun... colors that are lively, but they all match. Not all these different
@@ -1370,12 +1390,13 @@ if ($KAR_LOCAL) {
         // cards, and hand-typed numbers went wrong the moment one was inserted or moved.
         $_n = 0;
         $_num = function ($t) { return $t; };   // numbered per section when drawn (User guide 1..n, Technical 1..m)
-        if ($KAR_LOCAL) $_karCards[] = ['setup', $_num('Installing Cantoria'), 'One-time installation, the songs folder and the player.', 'Setting up'];
-        else            $_karCards[] = ['setup', $_num('Installing Cantoria'), 'One-time installation, choosing the Mac and the songs folder.', 'Setting up'];
+        if ($KAR_LOCAL) $_karCards[] = ['setup', $_num('Installing Cantoria on a computer'), 'One-time installation, the songs folder and the player.', 'Setting up'];
+        else            $_karCards[] = ['setup', $_num('Installing Cantoria on a computer'), 'One-time installation, choosing the Mac and the songs folder.', 'Setting up'];
         // How it is put together comes before how it is used — this is the card someone
         // reads to understand the machines before touching anything (the owner, 2026-09-12).
         // casAI only: it names the machines, so it is gated to the copy that never leaves
         // the household, and every name in it is read at render time from the database.
+        $_karCards[] = ['phonesetup', $_num('Installing Cantoria on an iPhone or iPad'), 'Put Cantoria on a phone or tablet, step by step.', 'Setting up'];
         if (!$KAR_LOCAL) $_karCards[] = ['config', $_num('Configuration and workflow'), 'Machines, release process and shared data.', 'Setting up'];
         if (!$KAR_LOCAL) $_karCards[] = ['remote', $_num('Remote help'), 'Reach the other Macs from anywhere — one click.', 'Setting up'];
         $_karCards[] = ['update', $_num('Software updates'), $KAR_LOCAL ? 'Installing the latest version.' : 'How the other Macs receive a release.', 'Setting up'];
@@ -1383,7 +1404,6 @@ if ($KAR_LOCAL) {
         $_karCards[] = ['downloads', $_num('Searching for a song'), 'Your songs, YouTube, or a pasted link, and how they connect.', 'Using it'];
         $_karCards[] = ['while', $_num('While it is playing'),  'Live controls: pitch, speed, restart and stop.', 'Using it'];
         $_karCards[] = ['songs', $_num('Managing songs'),       'Lists A, B and C, each singer\'s key and photo, and how songs reach the iPad.', 'Using it'];
-        $_karCards[] = ['phonesetup', $_num('Set up an iPhone or iPad'), 'Put Cantoria on a phone or tablet, step by step.', 'Using it'];
         $_karCards[] = ['party', $_num('Party controls'),       'The singing queue, guest requests and downloads.', 'At a party'];
         // The three party panels each get a card of their own. Their words live HERE and
         // nowhere else — the floating "?" beside each panel borrows this same text rather
@@ -1399,7 +1419,7 @@ if ($KAR_LOCAL) {
         $_karCards[] = ['calls',      $_num('If something goes wrong'),           'What to tell me and what I will check.', 'Looking after your Mac'];
         $_karCards[] = ['flow',       $_num('How songs and updates reach you'),   'Your songs, new versions, and what is never touched.', 'How it works'];
         $_karCards[] = ['quality',    $_num('How song quality works'),            'Three scores out of 10, and who decides.', 'How it works'];
-        $_karCards[] = ['ipad',       $_num('Cantoria on the iPad'),              'A simple version that works offline, with your pitch already in each song.', 'How it works'];
+        $_karCards[] = ['ipad',       $_num('Cantoria on the iPhone and iPad'),   'What they do, what the computer does, and playing without it.', 'How it works'];
         // casAI edition only: the cards for running the Macs live in cantoria_help.php, which is NOT
         // part of the published bundle (it names the Macs). Same numbering as every other card.
         if (!$KAR_LOCAL && is_file(__DIR__ . '/cantoria_help.php')) {
@@ -1434,72 +1454,69 @@ if ($KAR_LOCAL) {
 
         <div class="kar-gs" id="kar-gs-macset" style="display:none">
           <h3 style="margin:0 0 8px;font-size:14.5px;font-weight:800;color:#D2AD6C">Setting up your Mac</h3>
-          <p style="margin:0 0 10px;color:#cbd5e1">Cantoria is meant to sit on a Mac and simply be there when the music starts. How you set that Mac depends on one choice that is entirely yours: <b>do you want me to be able to help you from a distance, or not?</b> Either answer is fine. Cantoria works the same way.</p>
-          <h4 style="margin:16px 0 6px;font-size:13px;font-weight:800;color:#D2AD6C">If you would like me to be able to help</h4>
+          <p style="margin:0 0 10px;color:#cbd5e1">How you set your Mac depends on one choice that is entirely yours: <b>do you want me to be able to help you from a distance, or not?</b> Either answer is fine. Cantoria works the same way.</p>
+          <h4 style="margin:14px 0 6px;font-size:13px;font-weight:800;color:#D2AD6C">If you would like me to be able to help</h4>
           <ul style="margin:0 0 10px;padding-left:20px">
-            <li>The Mac <b>never goes to sleep</b>, and <b>starts by itself after a power cut</b>.</li>
-            <li>It <b>logs in automatically</b>, so Cantoria is running before anyone touches it. (If the Mac is also your own desk computer, leave this off.)</li>
-            <li><b>Automatic macOS upgrades are off.</b> Security fixes can stay on. A big macOS upgrade should happen when you choose, with a song played afterwards to prove it still works.</li>
-            <li>Your songs are <b>stored on the Mac</b>, not left online-only in Google Drive.</li>
-            <li>Cantoria is on the newest version, and you have followed <i>Letting me help from a distance</i>.</li>
+            <li style="margin-bottom:8px"><b style="color:#D2AD6C">Never sleep</b> &ndash; the Mac never goes to sleep, and starts by itself after a power cut.</li>
+            <li style="margin-bottom:8px"><b style="color:#D2AD6C">Log in by itself</b> &ndash; Cantoria is then running before anyone touches it. (If the Mac is also your own desk computer, leave this off.)</li>
+            <li style="margin-bottom:8px"><b style="color:#D2AD6C">No surprise upgrades</b> &ndash; automatic macOS upgrades are off; security fixes can stay on. A big upgrade happens when you choose, with a song played afterwards to prove it still works.</li>
+            <li style="margin-bottom:8px"><b style="color:#D2AD6C">Songs on the Mac</b> &ndash; your songs are stored on the Mac, not left online-only in Google Drive.</li>
+            <li style="margin-bottom:8px"><b style="color:#D2AD6C">Newest version</b> &ndash; Cantoria is up to date, and you have followed <i>Letting me help from a distance</i>.</li>
           </ul>
-          <h4 style="margin:16px 0 6px;font-size:13px;font-weight:800;color:#D2AD6C">If you would rather nobody looks at your Mac</h4>
-          <p style="margin:0 0 10px;color:#cbd5e1">Then I never will. Nothing on your Mac depends on me.</p>
+          <h4 style="margin:14px 0 6px;font-size:13px;font-weight:800;color:#D2AD6C">If you would rather nobody looks at your Mac</h4>
           <ul style="margin:0 0 10px;padding-left:20px">
-            <li>You keep <b>your own copy of the songs</b> and your own settings. I have no key to your Mac, no access to your files and no way to see your screen.</li>
-            <li>You press the gold <b>&#11014;&#65038; Update</b> button when I tell you a new version is ready. Your songs, singer lists and saved pitches are never touched; only the program is replaced.</li>
-            <li>The settings above are still worth making, but they are yours to make, and I can only suggest them.</li>
-            <li>If you ever need help, you tell me what you see and I give you plain steps or a single line to paste into the Terminal. You run it and tell me what happened.</li>
+            <li style="margin-bottom:8px"><b style="color:#D2AD6C">Nothing depends on me</b> &ndash; you keep your own songs and settings. I have no key to your Mac and no way to see its files or screen.</li>
+            <li style="margin-bottom:8px"><b style="color:#D2AD6C">Updates</b> &ndash; you press the gold <b>&#11014;&#65038; Update</b> button when it appears. Your songs, lists and saved pitches are not touched.</li>
+            <li style="margin-bottom:8px"><b style="color:#D2AD6C">The settings above</b> &ndash; still worth making, but they are yours to make.</li>
+            <li style="margin-bottom:8px"><b style="color:#D2AD6C">If you need help</b> &ndash; tell me what you see; I give you plain steps or one line to paste into the Terminal.</li>
           </ul>
-          <p style="margin:6px 0 0;color:#94a3b8;font-size:12.5px">You can change your mind at any time, in either direction.</p>
+          <p style="margin:0;color:#94a3b8;font-size:12.5px">You can change your mind at any time, in either direction.</p>
         </div>
 
         <div class="kar-gs" id="kar-gs-remotehelp" style="display:none">
           <h3 style="margin:0 0 8px;font-size:14.5px;font-weight:800;color:#D2AD6C">Letting me help from a distance</h3>
-          <p style="margin:0 0 10px;color:#cbd5e1">This is optional. If you turn it on, I can look at your Mac and fix a problem without having to come to you. I do it only when you ask for help.</p>
-          <h4 style="margin:16px 0 6px;font-size:13px;font-weight:800;color:#D2AD6C">What it needs</h4>
+          <p style="margin:0 0 10px;color:#cbd5e1">This is optional. If you turn it on, I can look at your Mac and fix a problem without coming to you. I do it only when you ask.</p>
+          <h4 style="margin:14px 0 6px;font-size:13px;font-weight:800;color:#D2AD6C">What it needs</h4>
           <ol style="margin:0 0 10px;padding-left:22px">
-            <li>A free program called <b>Tailscale</b> on your Mac. It makes a private link between your Mac and mine that nobody else can use.</li>
-            <li>The Mac&rsquo;s own <b>Remote Login</b> switched on (<i>System Settings &rarr; General &rarr; Sharing</i>), for your own user only.</li>
-            <li>One line pasted into your Terminal, which I will give you. It lets my computer in, and only mine.</li>
+            <li style="margin-bottom:8px"><b style="color:#D2AD6C">Install Tailscale</b> &ndash; a free program that makes a private link between your Mac and mine that nobody else can use.</li>
+            <li style="margin-bottom:8px"><b style="color:#D2AD6C">Switch on Remote Login</b> &ndash; System Settings &rarr; General &rarr; Sharing, for your own user only.</li>
+            <li style="margin-bottom:8px"><b style="color:#D2AD6C">Paste one line</b> &ndash; I give you a line for your Terminal. It lets my computer in, and only mine.</li>
           </ol>
-          <h4 style="margin:16px 0 6px;font-size:13px;font-weight:800;color:#D2AD6C">What I can do</h4>
-          <p style="margin:0 0 10px;color:#cbd5e1">Check that Cantoria is running and which version it is, restart it, read its logs, install an update, look at free space, the song folder, sleep and power settings, and the sound output. I tell you what I am about to change before I change it.</p>
-          <h4 style="margin:16px 0 6px;font-size:13px;font-weight:800;color:#D2AD6C">What I cannot do</h4>
-          <p style="margin:0 0 10px;color:#cbd5e1">I cannot type your password, click a permission box, open System Settings for you, or sign in to anything of yours. When one of those is needed, I tell you the exact button to press. I do not browse your files, and I keep to Cantoria and the health of the Mac.</p>
-          <h4 style="margin:16px 0 6px;font-size:13px;font-weight:800;color:#D2AD6C">Stopping it</h4>
-          <p style="margin:0;color:#cbd5e1">Switch <b>Remote Login</b> off, or quit Tailscale, and I am locked out at once. To remove my key entirely, delete the line that ends in <code style="background:#0f172a;border:1px solid #334155;border-radius:6px;padding:2px 7px;font-size:12.5px;color:#e2e8f0">remote-help</code> from the file <code style="background:#0f172a;border:1px solid #334155;border-radius:6px;padding:2px 7px;font-size:12.5px;color:#e2e8f0">~/.ssh/authorized_keys</code>. Nothing else of mine stays on your Mac.</p>
+          <h4 style="margin:14px 0 6px;font-size:13px;font-weight:800;color:#D2AD6C">What it allows</h4>
+          <ul style="margin:0 0 10px;padding-left:20px">
+            <li style="margin-bottom:8px"><b style="color:#D2AD6C">What I can do</b> &ndash; check that Cantoria is running and which version it is, restart it, read its logs, install an update, and look at free space, the song folder, sleep settings and sound. I tell you what I am about to change before I change it.</li>
+            <li style="margin-bottom:8px"><b style="color:#D2AD6C">What I cannot do</b> &ndash; type your password, click a permission box, open System Settings for you, or sign in to anything of yours. When one of those is needed, I tell you the exact button to press. I do not browse your files.</li>
+            <li style="margin-bottom:8px"><b style="color:#D2AD6C">How to stop it</b> &ndash; switch Remote Login off, or quit Tailscale, and I am locked out at once. To remove my key, delete the line that ends in remote-help from the file ~/.ssh/authorized_keys.</li>
+          </ul>
         </div>
 
         <div class="kar-gs" id="kar-gs-calls" style="display:none">
           <h3 style="margin:0 0 8px;font-size:14.5px;font-weight:800;color:#D2AD6C">If something goes wrong</h3>
-          <p style="margin:0 0 10px;color:#cbd5e1">Call me and tell me, in your own words, what you see or hear: &ldquo;there is no sound&rdquo;, &ldquo;the song will not start&rdquo;, &ldquo;the words are on the wrong side&rdquo;. You do not need technical words.</p>
-          <h4 style="margin:16px 0 6px;font-size:13px;font-weight:800;color:#D2AD6C">What I check first</h4>
+          <h4 style="margin:14px 0 6px;font-size:13px;font-weight:800;color:#D2AD6C">Try these first</h4>
+          <ol style="margin:0 0 10px;padding-left:22px">
+            <li style="margin-bottom:8px"><b style="color:#D2AD6C">Update</b> &ndash; press the gold <b>&#11014;&#65038; Update</b> button if it is showing.</li>
+            <li style="margin-bottom:8px"><b style="color:#D2AD6C">Refresh</b> &ndash; press Cantoria&rsquo;s <b>Refresh</b> button (the circular arrow).</li>
+            <li style="margin-bottom:8px"><b style="color:#D2AD6C">No sound</b> &ndash; check the Mac&rsquo;s volume and which speaker it is sending to.</li>
+            <li style="margin-bottom:8px"><b style="color:#D2AD6C">Words window in the wrong place</b> &ndash; drag it where you want it. Cantoria remembers.</li>
+            <li style="margin-bottom:8px"><b style="color:#D2AD6C">Phone or iPad cannot connect</b> &ndash; check the computer is on and awake, and that Tailscale says Connected on both.</li>
+          </ol>
+          <h4 style="margin:14px 0 6px;font-size:13px;font-weight:800;color:#D2AD6C">Then call me</h4>
           <ul style="margin:0 0 10px;padding-left:20px">
-            <li>Is your Mac on and awake, and is Cantoria answering?</li>
-            <li>Which version of Cantoria it is, and whether a newer one is waiting.</li>
-            <li>Free space, and whether the song folder is all there.</li>
-            <li>The record of what Cantoria has been doing, for error messages.</li>
-            <li>The sound output and the volume, and where the words window sits.</li>
+            <li style="margin-bottom:8px"><b style="color:#D2AD6C">Tell me what you see or hear</b> &ndash; in your own words: &ldquo;there is no sound&rdquo;, &ldquo;the song will not start&rdquo;. No technical words needed.</li>
+            <li style="margin-bottom:8px"><b style="color:#D2AD6C">What I check</b> &ndash; the Mac is on and answering, the version, free space and the song folder, the error log, the sound output, and where the words window sits.</li>
+            <li style="margin-bottom:8px"><b style="color:#D2AD6C">Anything needing you</b> &ndash; a password, a permission box, System Settings or a cable: I walk you through it step by step.</li>
           </ul>
-          <h4 style="margin:16px 0 6px;font-size:13px;font-weight:800;color:#D2AD6C">Things you can try yourself first</h4>
-          <ul style="margin:0 0 10px;padding-left:20px">
-            <li>Press the gold <b>&#11014;&#65038; Update</b> button if it is showing.</li>
-            <li>Reload the page: Chrome <b>&#8984;&#8679;R</b>; in Safari <b>&#8997;&#8984;R</b> (plain &#8984;&#8679;R opens Safari&rsquo;s reader view, which is not what you want).</li>
-            <li>No sound: check the Mac&rsquo;s volume and which speaker it is sending to.</li>
-            <li>The words window in the wrong place: drag it to where you want it. Cantoria remembers.</li>
-          </ul>
-          <p style="margin:0;color:#94a3b8;font-size:12.5px">Anything that needs your Mac&rsquo;s password, a permission box, System Settings or a cable, I will walk you through step by step.</p>
         </div>
 
         <div class="kar-gs" id="kar-gs-flow" style="display:none">
           <h3 style="margin:0 0 8px;font-size:14.5px;font-weight:800;color:#D2AD6C">How songs and updates reach you</h3>
-          <h4 style="margin:16px 0 6px;font-size:13px;font-weight:800;color:#D2AD6C">Your songs</h4>
-          <p style="margin:0 0 10px;color:#cbd5e1">Your songs live in a folder on your own Mac, and Cantoria plays them from there. It does not upload them anywhere and never moves or changes what is in that folder. <b>Only the songs are ever shared</b>, and only between Macs that are set up to read the same folder. Your singer lists and the keys you saved belong to your Mac alone.</p>
-          <h4 style="margin:16px 0 6px;font-size:13px;font-weight:800;color:#D2AD6C">New versions of Cantoria</h4>
-          <p style="margin:0 0 10px;color:#cbd5e1">I build and test each new version before anyone receives it. When one is ready, a gold <b>&#11014;&#65038; Update</b> button appears next to <b>Guide</b>. Press it once; the new version installs and the page reloads. <b>Nothing is sent to your Mac without you pressing it.</b> Your songs, singer lists, saved pitches and settings are kept; only the program is replaced.</p>
-          <h4 style="margin:16px 0 6px;font-size:13px;font-weight:800;color:#D2AD6C">What is never touched</h4>
-          <p style="margin:0;color:#cbd5e1">Your songs, your lists, your saved pitches, your window position and your settings. An update cannot take any of them away.</p>
+          <ul style="margin:0 0 10px;padding-left:20px">
+            <li style="margin-bottom:8px"><b style="color:#D2AD6C">Your songs</b> &ndash; they live in a folder on your own Mac, and Cantoria plays them from there. It never moves or changes them on its own.</li>
+            <li style="margin-bottom:8px"><b style="color:#D2AD6C">Your lists and pitches</b> &ndash; they belong to your Mac. A phone or iPad you set up reads and changes those same lists, through your Mac.</li>
+            <li style="margin-bottom:8px"><b style="color:#D2AD6C">Sharing songs</b> &ndash; only between Macs that are set up to read the same folder.</li>
+            <li style="margin-bottom:8px"><b style="color:#D2AD6C">New versions</b> &ndash; I build and test each one first. When it is ready, a gold <b>&#11014;&#65038; Update</b> button appears at the top. Nothing changes until you press it.</li>
+            <li style="margin-bottom:8px"><b style="color:#D2AD6C">What is never touched</b> &ndash; your songs, lists, saved pitches, window position and settings. Only the program is replaced.</li>
+          </ul>
         </div>
 
         <div class="kar-gs" id="kar-gs-quality" style="display:none">
@@ -1518,26 +1535,23 @@ if ($KAR_LOCAL) {
         </div>
 
         <div class="kar-gs" id="kar-gs-ipad" style="display:none">
-          <h3 style="margin:0 0 8px;font-size:14.5px;font-weight:800;color:#D2AD6C">Cantoria on the iPad</h3>
-          <p style="margin:0 0 10px;color:#cbd5e1">The iPad has a deliberately <b>simple Cantoria of its own</b>: choose a singer, choose a song, sing. Once the songs are on the iPad it needs no internet, so you can take it to someone else&rsquo;s party.</p>
-          <h4 style="margin:16px 0 6px;font-size:13px;font-weight:800;color:#D2AD6C">Your pitch is already in the song</h4>
-          <p style="margin:0 0 10px;color:#cbd5e1">An iPad cannot change a song&rsquo;s key as well as a Mac can, so I do it beforehand. For each singer, every song on their <b>List A</b> that has a saved pitch is recorded again <b>in that key</b>, as its own file. You just play it, and it is already where you sing. Every one of those files is measured to make sure the speed is exactly right and the pitch is exact, and a file that fails is not used.</p>
-          <h4 style="margin:16px 0 6px;font-size:13px;font-weight:800;color:#D2AD6C">How the songs get there</h4>
-          <p style="margin:0 0 10px;color:#cbd5e1">I prepare the songs in one central place and keep them ready for your iPad. When you tap <b>Check for new songs</b> on the iPad, it downloads what is new, fetches what has been replaced and clears what has been removed. It never changes by itself; you choose when.</p>
-          <h4 style="margin:16px 0 6px;font-size:13px;font-weight:800;color:#D2AD6C">Getting your iPad started</h4>
-          <ol style="margin:0 0 10px;padding-left:22px">
-            <li>I give you a link made for your iPad. It works once, for 15 minutes.</li>
-            <li>Open it in <b>Safari</b> on the iPad and choose <b>Add to Home Screen</b>.</li>
-            <li>Open the new <b>icon</b> (not Safari). From now on, use only the icon.</li>
-            <li>Tap <b>Download songs</b>. Set the iPad&rsquo;s <b>Auto-Lock to Never</b> while it runs, because a locked screen pauses the download. If it stops, tap Download songs again and it carries on where it left off. The first download takes a while.</li>
-          </ol>
-          <p style="margin:0;color:#94a3b8;font-size:12.5px">Your iPad receives a pass that can fetch songs and nothing else. I can cancel it at any time, and the songs already on the iPad stay.</p>
+          <h3 style="margin:0 0 8px;font-size:14.5px;font-weight:800;color:#D2AD6C">Cantoria on the iPhone and iPad</h3>
+          <p style="margin:0 0 10px;color:#cbd5e1">To put it on a device, see <i>Installing Cantoria on an iPhone or iPad</i>.</p>
+          <ul style="margin:0 0 10px;padding-left:20px">
+            <li style="margin-bottom:8px"><b style="color:#D2AD6C">What it is</b> &ndash; the same Cantoria page on the phone or iPad: your singers, lists, repertoires, the song library and YouTube search. The song plays on the device.</li>
+            <li style="margin-bottom:8px"><b style="color:#D2AD6C">The computer</b> &ndash; the songs and lists stay on the computer where Cantoria is installed, so it must be on and awake, and Tailscale connected on both.</li>
+            <li style="margin-bottom:8px"><b style="color:#D2AD6C">Playing without the computer</b> &ndash; open a repertoire and tap <b>Save for offline</b>. Those songs are then stored on the device.</li>
+            <li style="margin-bottom:8px"><b style="color:#D2AD6C">Repertoires</b> &ndash; they are kept on the device where you make them. They do not move to your other devices by themselves.</li>
+            <li style="margin-bottom:8px"><b style="color:#D2AD6C">Pitch</b> &ndash; a song plays in your pitch when a copy in that pitch has been prepared. A blue mark on the song shows the pitch that will actually play.</li>
+          </ul>
+          <h4 style="margin:14px 0 6px;font-size:13px;font-weight:800;color:#D2AD6C">The older iPad version</h4>
+          <p style="margin:0 0 10px;color:#cbd5e1">Some family iPads have an earlier version that downloads the whole song library onto the iPad and is brought up to date with <b>Check for new songs</b>. It keeps working as it is.</p>
         </div>
 
         <?php if (!$KAR_LOCAL && function_exists('cantoria_help_body')) cantoria_help_body($pdo ?? null, is_file('/var/www/your-server/CANTORIA_VERSION') ? trim((string)@file_get_contents('/var/www/your-server/CANTORIA_VERSION')) : ''); ?>
 
         <div class="kar-gs" id="kar-gs-phonesetup" style="display:none">
-          <h3 style="margin:0 0 8px;font-size:14.5px;font-weight:800;color:#D2AD6C">Set up an iPhone or iPad</h3>
+          <h3 style="margin:0 0 8px;font-size:14.5px;font-weight:800;color:#D2AD6C">Installing Cantoria on an iPhone or iPad</h3>
           <p style="margin:0 0 10px;color:#cbd5e1">The steps are the same for both. The computer where Cantoria is installed must be on during the whole setup.</p>
           <ol style="margin:0 0 10px;padding-left:22px">
             <li style="margin-bottom:8px"><b style="color:#D2AD6C">Install Tailscale on the computer</b> &ndash; download <b>Tailscale</b> from the App Store (free). Open it, follow the prompts, tapping <b>Allow</b> when asked, and sign in (for example, with your Google account, or an email and password).</li>
@@ -1558,22 +1572,22 @@ if ($KAR_LOCAL) {
         </div>
 
         <div class="kar-gs" id="kar-gs-setup" style="display:none">
-          <h3 style="margin:0 0 8px;font-size:14.5px;font-weight:800;color:#D2AD6C">Installing Cantoria on another Mac</h3>
+          <h3 style="margin:0 0 8px;font-size:14.5px;font-weight:800;color:#D2AD6C">Installing Cantoria on a computer</h3>
           <!-- ⚠ THE PROCEDURE LIVES IN ONE PLACE ONLY: the hosted server/cantoria (2026-09-21).
                It used to be duplicated here, and a duplicate goes stale. It also could not have
                served a NEW user: the Guide is inside Cantoria, so nobody without Cantoria can
                read it. First installs come from the web page or the PDF; this card is only for
                someone who already has it and is setting up the next machine. -->
           <div class="kar-gs-body" style="display:grid;gap:9px">
-        <div>You are reading this on a Mac that already has Cantoria. To set up a <b>different</b> Mac &mdash; a second machine, or one for a friend &mdash; open <b>getcasa.ai/cantoria</b> on that Mac and follow the instructions there.</div>
+        <div><b style="color:#D2AD6C">Another Mac</b> &ndash; to set up a second Mac, or one for a friend, open <b>getcasa.ai/cantoria</b> on that Mac and follow the instructions there. It needs an Apple Silicon Mac (M1 or newer).</div>
         <div style="color:#94a3b8;font-size:12.5px">They are kept in that one place so they cannot fall out of step with each other.</div>
-        <div style="margin:6px 0 0;padding-top:10px;border-top:1px solid #334155"><b style="color:#D2AD6C">This Mac</b> &mdash; check the install finished properly:</div>
+        <div style="margin:6px 0 0;padding-top:10px;border-top:1px solid #334155"><b style="color:#D2AD6C">Check this Mac</b> &ndash; make sure the install finished properly:</div>
           <button type="button" onclick="karCheckTools()" id="kar-tools-btn" style="font-family:inherit;margin:2px 0;background:rgba(210,173,108,.12);border:1px solid #D2AD6C;color:#D2AD6C;cursor:pointer;font-size:13px;font-weight:700;padding:8px 16px;border-radius:8px">✅ Verify installation</button>
           <span id="kar-tools-msg" style="display:block;margin:4px 0 12px;color:#94a3b8;font-size:12px">Checks that all four programs are on your Mac. Green means installed; red means it is not there.</span>
-        <div><b style="color:#D2AD6C">Your songs</b> &mdash; you chose the folder during the install. To point Cantoria at a different one:</div>
+        <div><b style="color:#D2AD6C">Your songs</b> &ndash; you chose the folder during the install. To point Cantoria at a different one:</div>
           <button type="button" onclick="karPickFolder()" id="kar-pick-btn" style="font-family:inherit;margin:2px 0;background:rgba(210,173,108,.12);border:1px solid #D2AD6C;color:#D2AD6C;cursor:pointer;font-size:13px;font-weight:700;padding:8px 16px;border-radius:8px">📁 Choose the karaoke songs folder…</button>
           <span id="kar-pick-msg" style="display:block;margin:4px 0 12px;color:#94a3b8;font-size:12px">Current folder: <b id="kar-pick-cur" style="color:#cbd5e1"><?= h($_kj['songs_folder'] ?? 'not chosen yet') ?></b><br><span style="color:#94a3b8">The folder chooser opens on the Mac that plays the music; a web page cannot access local file paths.</span></span>
-          <p style="margin:0"><b>Leave your Mac on and awake</b> during a party. It plays the music and receives your guests' requests.</p>
+          <p style="margin:0"><b style="color:#D2AD6C">Keep it awake</b> &ndash; leave your Mac on and awake during a party. It plays the music and receives your guests' requests.</p>
         </div>
         </div>
         <div class="kar-gs" id="kar-gs-sing" style="display:none">
@@ -1756,7 +1770,7 @@ if ($KAR_LOCAL) {
         <?php if (!$KAR_LOCAL): ?>
         <div class="kar-gs" id="kar-gs-config" style="display:none">
           <h3 style="margin:0 0 8px;font-size:14.5px;font-weight:800;color:#D2AD6C">Configuration and workflow</h3>
-          <p style="margin:0 0 10px;color:#94a3b8;font-size:12.5px">Every box is a computer. The first two are the <b style="color:#cbd5e1">same laptop</b>, running two different Cantorias: the master, inside casAI, where all development is done — and a standalone copy, independent of casAI, where each release is tested before anyone else receives it.</p>
+          <p style="margin:0 0 10px;color:#94a3b8;font-size:12.5px">Every box is a computer. The first two are the <b style="color:#cbd5e1">same laptop</b>, running two different Cantorias: Development, inside casAI, where every change is made &ndash; and Production, a standalone copy independent of casAI, where each release goes before anyone else receives it.</p>
           <?php
           // The machines live in the database (karaoke_settings.rollout_chain), NOT in this
           // file. The card is shown on casAI only — but this file is published to a public
@@ -1792,8 +1806,8 @@ if ($KAR_LOCAL) {
           $_house = array_values(array_filter($_rc, function ($r) { return $r['t'] >= 3; }));
           // One colour per tier, used identically in the chart and the list beneath it, so
           // the eye can go from a box to its explanation without reading.
-          $_tc = [1 => ['st' => '#D2AD6C', 'fi' => '#2b2417', 'nm' => '#f3d9a4', 'cp' => '#cbd5e1', 'lb' => '1 · Build'],
-                  2 => ['st' => '#60A5FA', 'fi' => '#16233a', 'nm' => '#bfdbfe', 'cp' => '#a5b4c8', 'lb' => '2 · Test'],
+          $_tc = [1 => ['st' => '#D2AD6C', 'fi' => '#2b2417', 'nm' => '#f3d9a4', 'cp' => '#cbd5e1', 'lb' => '1 · Development'],
+                  2 => ['st' => '#60A5FA', 'fi' => '#16233a', 'nm' => '#bfdbfe', 'cp' => '#a5b4c8', 'lb' => '2 · Production'],
                   3 => ['st' => '#6ee7b7', 'fi' => '#15302a', 'nm' => '#d1fae5', 'cp' => '#a5b4c8', 'lb' => '3 · Sing']];
           $_sc = ['st' => '#c084fc', 'fi' => '#2a1f3d', 'nm' => '#e9d5ff', 'cp' => '#c4b5fd'];
           if ($_spine && $_house):
@@ -1883,7 +1897,7 @@ if ($KAR_LOCAL) {
             <?php /* ⚠ the band is $_cw (652px) wide: a sub-line past ~110 characters at 12px is clipped at the right edge, silently. */ ?>
             <text x="<?= $_mid ?>" y="<?= $_sy + 39 ?>" text-anchor="middle" fill="<?= $_sc['cp'] ?>" font-family="inherit" font-size="12">the laptop and my minis see the same songs · everyone else keeps their own copy</text>
           </svg>
-          <p style="margin:-2px 0 14px;color:#94a3b8;font-size:12px;text-align:center">Arrows show the order in which a release reaches each computer, not a network connection, and the dotted lines indicate the shared songs folder rather than a connection. Each Mac installs its own update; nothing is pushed from here.</p>
+          <p style="margin:-2px 0 14px;color:#94a3b8;font-size:12px;text-align:center">Arrows show the order in which a release reaches each computer, not a network connection, and the dotted lines indicate the shared songs folder rather than a connection. Each Mac installs its own update; nothing is pushed from here. Claude&rsquo;s iPhone and iPads are not in the chart: they use this laptop.</p>
 
           <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:0 0 14px">
             <div style="background:#0d1117;border:1px solid #334155;border-radius:10px;padding:11px 14px">
@@ -1897,9 +1911,9 @@ if ($KAR_LOCAL) {
             <div style="background:#0d1117;border:1px solid #334155;border-radius:10px;padding:11px 14px">
               <div style="font-size:12px;font-weight:800;color:#f3f4f6;margin-bottom:8px;letter-spacing:.02em">RELEASE PROCESS</div>
               <div style="display:grid;gap:7px;font-size:12.5px;line-height:1.5">
-                <div style="display:flex;gap:9px"><b style="flex:0 0 18px;color:#D2AD6C">1</b><span><b style="color:#f3d9a4">Development</b> — all changes are made in casAI, on the master Cantoria.</span></div>
-                <div style="display:flex;gap:9px"><b style="flex:0 0 18px;color:#60A5FA">2</b><span><b style="color:#bfdbfe">Testing</b> — each release is then installed on the standalone copy, on the same laptop, and used before distribution.</span></div>
-                <div style="display:flex;gap:9px"><b style="flex:0 0 18px;color:#6ee7b7">3</b><span><b style="color:#d1fae5">Installation</b> — each user retrieves the release on their own Mac, from the 📖 Guide button. Songs, lists and saved pitch settings are unaffected.</span></div>
+                <div style="display:flex;gap:9px"><b style="flex:0 0 18px;color:#D2AD6C">1</b><span><b style="color:#f3d9a4">Development</b> &ndash; all changes are made in casAI, on the master Cantoria (the <b>casAI - Dev</b> button).</span></div>
+                <div style="display:flex;gap:9px"><b style="flex:0 0 18px;color:#60A5FA">2</b><span><b style="color:#bfdbfe">Production</b> &ndash; each release goes first to the standalone copy on the same laptop (the <b>MacBook Pro</b> button), and is used there before anyone else updates.</span></div>
+                <div style="display:flex;gap:9px"><b style="flex:0 0 18px;color:#6ee7b7">3</b><span><b style="color:#d1fae5">Installation</b> — each user presses the gold ⬆︎ Update button on their own Mac. Songs, lists and saved pitch settings are unaffected.</span></div>
                 <div style="display:flex;gap:9px"><b style="flex:0 0 18px;color:#c084fc">♪</b><span><b style="color:#e9d5ff">Songs</b> — not part of any release. My own Macs read one shared Google Drive folder; every other Mac keeps its own copy.</span></div>
               </div>
             </div>
@@ -1909,9 +1923,10 @@ if ($KAR_LOCAL) {
           <?php endif; ?>
 
           <div style="display:grid;gap:9px">
-            <div><b style="color:#D2AD6C">This page contains no audio</b> — it lists the contents of the shared folder and sends playback requests to a Mac.</div>
-            <div><b style="color:#D2AD6C">⭐ Singers and their lists</b> — each computer keeps its own, and they are never shared. The same is true of a song's key: changing it here sets that song's key <b>on this computer only</b>. Only the song library travels between machines.</div>
-            <div><b style="color:#D2AD6C">If a song does not play</b> — the Mac is asleep, the wrong Mac is selected under <b>Play on</b>, or that Mac points to a different songs folder.</div>
+            <div><b style="color:#D2AD6C">This page contains no audio</b> &ndash; it lists the contents of the shared folder and sends playback requests to a Mac.</div>
+            <div><b style="color:#D2AD6C">Claude&rsquo;s lists</b> &ndash; casAI holds the master of Claude&rsquo;s A, B, C lists and pitches. A small job on the Macs, running every two minutes, sends his changes to casAI and brings casAI&rsquo;s back.</div>
+            <div><b style="color:#D2AD6C">Everyone else&rsquo;s lists</b> &ndash; each computer keeps its own and they are not shared. The same is true of their songs&rsquo; pitches.</div>
+            <div><b style="color:#D2AD6C">If a song does not play</b> &ndash; the Mac is asleep, the wrong Mac is selected under <b>Play on</b>, or that Mac points to a different songs folder.</div>
           </div>
         </div>
         <?php
@@ -1957,7 +1972,7 @@ if ($KAR_LOCAL) {
           <div style="display:grid;gap:9px">
             <div><b style="color:#D2AD6C">The first time</b> — the browser asks whether to open <b>Screen Sharing</b>. Tick <b>Always allow</b>, then <b>Open</b>. Screen Sharing then asks for <b>that Mac's</b> user name and password (not this laptop's).</div>
             <div><b style="color:#D2AD6C">By hand</b> — the same address works in Finder: <b>⌘K</b>, paste it, <b>Connect</b>. It goes in Finder, never in Terminal.</div>
-            <div><b style="color:#D2AD6C">If it will not connect</b> — check, in order: Tailscale on <b>this laptop</b> shows <b>Connected</b> (its icon in the menu bar); the other Mac is <b>on and awake</b>; and its Tailscale sign-in has not expired<?php foreach ($_rmList as $_rm) { if (!empty($_rm['expires'])) { echo ' (' . h($_rm['name']) . ': ' . h($_rm['expires']) . ')'; } } ?> — Control Room has the reminder and the steps.</div>
+            <div><b style="color:#D2AD6C">If it will not connect</b> — check, in order: Tailscale on <b>this laptop</b> shows <b>Connected</b> (its icon in the menu bar); the other Mac is <b>on and awake</b>; and Tailscale on <b>that Mac</b> is running (the Mac sign-ins do not expire).</div>
             <div><b style="color:#D2AD6C">Once connected: Cantoria won't update</b> — open Terminal on that Mac and run<br><code style="display:block;margin-top:4px;color:#cbd5e1;background:#0d1118;border:1px solid #334155;border-radius:6px;padding:6px 8px;font-size:11.5px;word-break:break-all">curl -fsSL https://raw.githubusercontent.com/claudegulino-bit/family-karaoke/main/app/update.sh | bash -s -- ~/Karaoke</code></div>
             <div><b style="color:#D2AD6C">Once connected: Cantoria seems gone</b> — in Terminal run <code style="color:#cbd5e1">echo $HOME; ls -d /Users/*/Karaoke</code>. If $HOME is not <code>/Users/&lt;name&gt;</code>, the account's home folder was changed (the Mac starts up looking empty but nothing is lost) — point it back and restart.</div>
             <div><b style="color:#D2AD6C">Lessons already learned</b> — music keeps going for a few seconds after Stop: use <b>wired</b> speakers, not wireless. "Choose photo…" does nothing: drag the photo onto the square instead.</div>
@@ -1968,8 +1983,8 @@ if ($KAR_LOCAL) {
         <?php if ($KAR_LOCAL): ?>
         <div class="kar-gs" id="kar-gs-update" style="display:none">
           <h3 style="margin:0 0 8px;font-size:14.5px;font-weight:800;color:#D2AD6C">Software updates</h3>
-          <p style="margin:0 0 8px"><b>Usually you do not need this page.</b> When a new version is published, a gold <b style="color:#D2AD6C">⬆︎ Update</b> button appears on the gold bar, next to Guide. Press it once: the new version installs and the page reloads by itself.</p>
-          <p style="margin:0 0 8px">The button below does the same thing, any time. <b>Songs, settings, Singer lists and saved pitch settings are preserved</b>; only the program is replaced.</p>
+          <p style="margin:0 0 8px"><b style="color:#D2AD6C">The usual way</b> &ndash; when a new version is published, a gold <b style="color:#D2AD6C">⬆︎ Update</b> button appears at the top of Cantoria. Press it once: the new version installs and the page reloads by itself.</p>
+          <p style="margin:0 0 8px"><b style="color:#D2AD6C">Any time</b> &ndash; the button below does the same thing. Songs, settings, Singer lists and saved pitch settings are kept; only the program is replaced.</p>
           <button type="button" onclick="karUpdate()" id="kar-upd-btn" style="font-family:inherit;margin:2px 0;background:rgba(210,173,108,.12);border:1px solid #D2AD6C;color:#D2AD6C;cursor:pointer;font-size:13px;font-weight:700;padding:8px 16px;border-radius:8px">⬆︎ Cantoria Software Update</button>
           <div id="kar-upd-state" style="display:none;margin-top:8px;padding:9px 13px;border-radius:8px;font-size:13px;font-weight:700;line-height:1.6"></div>
           <span id="kar-upd-msg" style="display:block;margin-top:6px;color:#94a3b8;font-size:12px">Installed version: <b id="kar-upd-ver" style="color:#cbd5e1"><?= h(kar_installed_version()) ?></b></span>
@@ -1982,9 +1997,9 @@ if ($KAR_LOCAL) {
                 click to get the update" (2026-09-12). */ ?>
         <div class="kar-gs" id="kar-gs-update" style="display:none">
           <h3 style="margin:0 0 8px;font-size:14.5px;font-weight:800;color:#D2AD6C">Software updates</h3>
-          <div class="kar-gs-body" style="display:grid;gap:9px">        <div><b style="color:#D2AD6C">This Mac</b> — the development machine. Changes are made here directly and released from here, so there is nothing to retrieve and no update button on this copy.</div>
-        <div><b style="color:#D2AD6C">Every other Mac</b> — opens its own <b>Help → Technical → Software updates</b> and presses <b style="color:#6ee7b7">⬆︎ Cantoria Software Update</b>. Each machine installs the release itself; nothing is sent to it from here.</div>
-        <div><b style="color:#D2AD6C">What is preserved</b> — on those machines the songs, settings, Singer lists and saved pitch settings are kept. Only the program is replaced.</div>
+          <div class="kar-gs-body" style="display:grid;gap:9px">        <div><b style="color:#D2AD6C">This Mac</b> &ndash; the development machine. Changes are made here directly and released from here, so there is nothing to retrieve and no update button on this copy.</div>
+        <div><b style="color:#D2AD6C">Every other Mac</b> &ndash; presses the gold <b style="color:#D2AD6C">⬆︎ Update</b> button at the top of its own Cantoria (or <b>Help → Technical → Software updates</b>). Each Mac installs the release itself; nothing is pushed to it from here.</div>
+        <div><b style="color:#D2AD6C">What is kept</b> &ndash; on those Macs the songs, settings, Singer lists and saved pitch settings are kept. Only the program is replaced.</div>
         <?php
           // ⚠ ONE FILE. Written ONLY by publish_karaoke.php, on the server, outside the
           // webroot - never edited on any Mac. Every other machine shows its OWN version

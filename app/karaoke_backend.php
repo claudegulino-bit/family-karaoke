@@ -333,6 +333,8 @@ function kar_db(): PDO {
     // "duplicate column name" when it is already there, which is the expected case.
     foreach (KAR_ADD_COLUMNS as $sql) { try { $pdo->exec($sql); } catch (Throwable $e) { /* already present */ } }
     if ($fresh) kar_log('setup', 'created ' . $file);
+    // A/B/C list sync (2026-12-26): inert unless this computer has data/listsync.json.
+    if (is_file(__DIR__ . '/karaoke_listsync_client.php')) { require_once __DIR__ . '/karaoke_listsync_client.php'; kar_listsync_after($pdo); }
     return $pdo;
 }
 
