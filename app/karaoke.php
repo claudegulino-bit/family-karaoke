@@ -1404,6 +1404,7 @@ if ($KAR_LOCAL) {
         $_karCards[] = ['update', $_num('Software updates'), $KAR_LOCAL ? 'Installing the latest version.' : 'How the other Macs receive a release.', 'Setting up'];
         $_karCards[] = ['sing',  $_num('Play a song'),          'Search, playback and pitch.', 'Using it'];
         $_karCards[] = ['downloads', $_num('Searching for a song'), 'Your songs, YouTube, or a pasted link, and how they connect.', 'Using it'];
+        $_karCards[] = ['makesong', $_num('Making your own karaoke song'), 'When no karaoke version exists, or for a special occasion.', 'Using it'];
         $_karCards[] = ['while', $_num('While it is playing'),  'Live controls: pitch, speed, restart and stop.', 'Using it'];
         $_karCards[] = ['songs', $_num('Managing songs'),       'Lists A, B and C, each singer\'s key and photo, and how songs reach the iPad.', 'Using it'];
         $_karCards[] = ['party', $_num('Party controls'),       'The singing queue, guest requests and downloads.', 'At a party'];
@@ -1551,6 +1552,20 @@ if ($KAR_LOCAL) {
         </div>
 
         <?php if (!$KAR_LOCAL && function_exists('cantoria_help_body')) cantoria_help_body($pdo ?? null, is_file('/var/www/your-server/CANTORIA_VERSION') ? trim((string)@file_get_contents('/var/www/your-server/CANTORIA_VERSION')) : ''); ?>
+
+        <div class="kar-gs" id="kar-gs-makesong" style="display:none">
+          <h3 style="margin:0 0 8px;font-size:14.5px;font-weight:800;color:#D2AD6C">Making your own karaoke song</h3>
+          <ol style="margin:0 0 10px;padding-left:22px">
+            <li style="margin-bottom:8px"><b style="color:#D2AD6C">When to make one</b> &ndash; Look for a ready-made karaoke version first: its words light up as you sing and arrive ahead of the music. Make your own when there is none, or for a special occasion.</li>
+            <li style="margin-bottom:8px"><b style="color:#D2AD6C">Open the karaoke maker</b> &ndash; Go to <a href="https://generatelyrics.io/ai-karaoke-maker/" target="_blank" rel="noopener" style="color:#D2AD6C;font-weight:700">generatelyrics.io</a>. It is a separate website, not part of Cantoria, and it needs the internet.</li>
+            <li style="margin-bottom:8px"><b style="color:#D2AD6C">Choose the song</b> &ndash; Use the <b>original recording</b>, as an MP3 or MP4 file. Remakes give poorer words and timing.</li>
+            <li style="margin-bottom:8px"><b style="color:#D2AD6C">Check the words</b> &ndash; Read every line. If they are wrong, paste in the correct lyrics and tell it to use those words.</li>
+            <li style="margin-bottom:8px"><b style="color:#D2AD6C">Fix the timing before downloading</b> &ndash; If the words arrive late, click <b>Fix the timing</b> and press minus three times on each line (each press is 0.2 seconds). Lines move one at a time. Once downloaded, the words are part of the picture and Cantoria cannot move them.</li>
+            <li style="margin-bottom:8px"><b style="color:#D2AD6C">Download</b> &ndash; Click <b>Download karaoke video</b>. The file arrives in your <b>Downloads</b> folder.</li>
+            <li style="margin-bottom:8px"><b style="color:#D2AD6C">Name it</b> &ndash; Keep the artist and the title, and add <b>Special</b>, for example <i>Neil Diamond - Sweet Caroline Special</i>, so you know you made it.</li>
+            <li style="margin-bottom:8px"><b style="color:#D2AD6C">Add it to your songs</b> &ndash; Move the file into your songs folder, then reload Cantoria and search for the title.</li>
+          </ol>
+        </div>
 
         <div class="kar-gs" id="kar-gs-phonesetup" style="display:none">
           <h3 style="margin:0 0 8px;font-size:14.5px;font-weight:800;color:#D2AD6C">Installing Cantoria on an iPhone or iPad</h3>
@@ -2724,6 +2739,95 @@ party</button>
       if (p.to === p.from) { if (karWho === p.who) { var l0 = document.getElementById('kar-list'), s0 = l0 ? l0.scrollTop : 0; karRender(); if (l0) l0.scrollTop = s0; } return; }
       karApplyMove(p.who, p.tier, p.song, p.to - 1, false);
     }
+    // ---- Put a SEARCHED song at a chosen spot on A, B or C (2026-12-27) ------------------------
+    // In a search on a singer's list the number shows where the song IS ("A 37", or a dash). Clicking it
+    // opens a small box: list and position, Enter. The search stays as it is.
+    function karPlaceOf(who){
+      var seen = { 1: 0, 2: 0, 3: 0 }, map = {};
+      (KAR_BEST_BY[who] || []).forEach(function(pr){ seen[pr[1]]++; map[pr[0]] = { tier: pr[1], pos: seen[pr[1]] }; });
+      return map;
+    }
+    function karPlaceClose(){
+      var p = document.getElementById('kar-place-pop');
+      if (p) p.remove();
+      document.removeEventListener('mousedown', karPlaceOutside, true);
+    }
+    function karPlaceOutside(ev){ var p = document.getElementById('kar-place-pop'); if (p && !p.contains(ev.target)) karPlaceClose(); }
+    function karPlaceOpen(cell, song){
+      karPlaceClose();
+      var who = karWho, tier = 1;
+      var p = document.createElement('div');
+      p.id = 'kar-place-pop';
+      p.style.cssText = 'position:fixed;z-index:9999;background:#121620;border:1px solid #D2AD6C;border-radius:10px;padding:10px 12px;display:flex;align-items:center;gap:8px;font-size:13px;color:#cbd5e1;box-shadow:0 8px 24px rgba(0,0,0,.5)';
+      var say = document.createElement('span'); say.textContent = who + '\u2019s list'; p.appendChild(say);
+      var btns = [1, 2, 3].map(function(t){
+        var b = document.createElement('button');
+        b.type = 'button'; b.className = 'kar-abc' + (t === 1 ? ' is-on' : ''); b.textContent = ({1:'A',2:'B',3:'C'})[t];
+        b.onclick = function(){ tier = t; btns.forEach(function(x, ix){ x.classList.toggle('is-on', ix + 1 === t); }); inp.focus(); inp.select(); };
+        p.appendChild(b); return b;
+      });
+      var lab = document.createElement('span'); lab.textContent = 'number'; p.appendChild(lab);
+      var inp = document.createElement('input');
+      inp.type = 'text'; inp.inputMode = 'numeric'; inp.value = '1';
+      inp.setAttribute('aria-label', 'Position on the list');
+      inp.style.cssText = 'width:48px;text-align:center;font:inherit;font-size:14px;padding:2px;background:#0f172a;color:#D2AD6C;border:1px solid #D2AD6C;border-radius:4px';
+      p.appendChild(inp);
+      var go = document.createElement('button');
+      go.type = 'button'; go.textContent = 'Move';
+      go.style.cssText = 'font:inherit;font-size:12.5px;font-weight:700;cursor:pointer;padding:4px 10px;border-radius:7px;background:rgba(210,173,108,.14);border:1px solid #D2AD6C;color:#D2AD6C';
+      p.appendChild(go);
+      var commit = function(){
+        var want = parseInt(inp.value, 10);
+        if (!isFinite(want) || want < 1) { inp.focus(); inp.select(); return; }
+        karPlaceClose(); karPlaceApply(who, song, tier, want);
+      };
+      go.onclick = commit;
+      p.addEventListener('keydown', function(e){
+        if (e.key === 'Enter' && e.target === inp) { e.preventDefault(); commit(); }
+        else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); karPlaceClose(); }
+      });
+      document.body.appendChild(p);
+      var r = cell.getBoundingClientRect();
+      p.style.left = Math.max(8, Math.min(r.right + 6, window.innerWidth - p.offsetWidth - 8)) + 'px';
+      p.style.top = Math.max(8, Math.min(r.top - 10, window.innerHeight - p.offsetHeight - 8)) + 'px';
+      document.addEventListener('mousedown', karPlaceOutside, true);
+      inp.focus(); inp.select();
+    }
+    function karPlaceRedraw(who){
+      if (karWho !== who) return;
+      karRebuildBest();
+      var l = document.getElementById('kar-list'), st = l ? l.scrollTop : 0;
+      karRender();
+      if (l) l.scrollTop = st;
+    }
+    function karPlaceApply(who, song, tier, want){
+      if (karPend) karFlushPending();
+      // Not on that list yet: put it there first (the server adds it at the top), then move it.
+      karOrdQ = karOrdQ.then(function(){
+        var cur = karPlaceOf(who)[song];
+        if (cur && cur.tier === tier) return;
+        var fd = new FormData();
+        fd.append('form_type', 'karaoke_best_toggle');
+        fd.append('song', song); fd.append('person', who); fd.append('tier', String(tier));
+        return fetch(KAR_API, {method:'POST', body: fd}).then(function(r){ return r.json(); }).then(function(d){
+          if (!d.ok) throw new Error(d.error || 'not saved');
+          var a = KAR_BEST_BY[who] || (KAR_BEST_BY[who] = []);
+          for (var q = 0; q < a.length; q++) { if (a[q][0] === song) { a.splice(q, 1); break; } }
+          a.unshift([song, tier]);
+          karBestCounts();
+        });
+      }).then(function(){
+        var names = karTierNames(who, tier);
+        var to = Math.min(want, names.length);
+        if (names.indexOf(song) !== to - 1) karApplyMove(who, tier, song, to - 1, false);   // saves the order itself
+        karPlaceRedraw(who);
+        var nm = song.replace(/\.[a-z0-9]{2,4}$/i, ''); if (nm.length > 60) nm = nm.slice(0, 57) + '\u2026';
+        karToast('\u201C' + nm + '\u201D is now number ' + to + ' on ' + who + '\u2019s list ' + ({1:'A',2:'B',3:'C'})[tier] + '.', true);
+      }).catch(function(e){
+        karPlaceRedraw(who);
+        alert('The song was not moved' + (e && e.message ? ' (' + e.message + ')' : '') + '.');
+      });
+    }
     // dir: 'up' | 'down' | 'top'
     function karMoveSong(song, dir){
       if (!song || !karWho) return;
@@ -3087,6 +3191,7 @@ party</button>
         savedNo = {};
         karTierNames(karWho, karTierShow).forEach(function(nm, ix){ savedNo[nm] = ix + 1; });
       }
+      var placeAt = (karRenderedView === 'bestq') ? karPlaceOf(karWho) : null;   // search on a singer's list
       for (var k = 0; k < order.length; k++) {
         var i = order[k];
         var full = src[i];
@@ -3164,9 +3269,9 @@ party</button>
           // sort, search or switch list and it starts at 1 again. It is a way to say "play 129"
           // out loud, not an identity: it deliberately has no tie to the song or the database.
           + '<span class="kar-seq" style="flex:0 0 auto;display:inline-flex;align-items:center;gap:4px">' + upB
-          + '<span class="kar-num"' + (canOrder ? ' data-ord="1" data-i="' + i + '" title="Click the number and type the place you want: the song jumps straight there. Esc cancels."' : '') + ' style="flex:0 0 auto;width:40px;text-align:center;font-size:14px;font-weight:400;white-space:nowrap;' + (canOrder ? 'cursor:text;' : '')
+          + '<span class="kar-num"' + (placeAt ? ' data-place="1" data-i="' + i + '" title="Where this song is on the list. Click to put it on A, B or C, at the number you choose."' : '') + (canOrder ? ' data-ord="1" data-i="' + i + '" title="Click the number and type the place you want: the song jumps straight there. Esc cancels."' : '') + ' style="flex:0 0 auto;width:40px;text-align:center;font-size:14px;font-weight:400;white-space:nowrap;' + (canOrder || placeAt ? 'cursor:pointer;' : '')
           + 'font-variant-numeric:tabular-nums;color:' + ((pendHere || playing) ? '#D2AD6C' : '#e2e8f0') + '">'
-          + (pendHere ? karPend.to : (savedNo && savedNo[full] ? savedNo[full] : rowNo)) + '</span>' + dnB + '</span>'
+          + (placeAt ? (placeAt[full] ? ({1:'A',2:'B',3:'C'})[placeAt[full].tier] + '\u00a0' + placeAt[full].pos : '\u2013') : (pendHere ? karPend.to : (savedNo && savedNo[full] ? savedNo[full] : rowNo))) + '</span>' + dnB + '</span>'
           // 460px fits 9 of every 10 real filenames on one line (measured: half are ≤45
           // characters, 90% ≤66); the long ones wrap to a second line rather than pushing
           // the Duplicate column out to the far right where it read as stranded.
@@ -3714,6 +3819,8 @@ party</button>
       var src = KAR_DATA[karRenderedView] || [];
       // ▲ ▼ ⤒ : move a song within the list on screen (his own order).
       // Click the NUMBER, type where the song should go, Enter (the owner, 2026-12-17): it jumps straight to that place.
+      var plB = ev.target.closest ? ev.target.closest('.kar-num[data-place]') : null;
+      if (plB) { var songP = src[parseInt(plB.getAttribute('data-i'), 10)]; if (songP && karWho) karPlaceOpen(plB, songP); return; }
       var numB = ev.target.closest ? ev.target.closest('.kar-num[data-ord]') : null;
       if (numB) {
         if (numB.querySelector('input')) return;

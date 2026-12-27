@@ -629,7 +629,11 @@ header('X-Phone: 1'); header('Cache-Control: no-store');
       var r = repCur();
       b.innerHTML = '<button class="rep" id="repb">' + (r ? esc(r.name) + ' · ' + r.items.length : '＋ New repertoire') + ' ▾</button>' + (r && r.items.length ? '<button class="pri" id="runall">▶ Play all</button>' + offButton(r) : '');
       b.style.display = 'flex';
-    } else { b.innerHTML = (ME === 'Me' && !songsPick ? '<button id="whob">A B C adds to: ' + esc(singer) + ' ▾</button>' : ''); b.style.display = b.innerHTML ? 'flex' : 'none'; }
+    } else {                                                // Songs: how many there are, at the top (his rule, 26 Dec 2026: no scrolling to the bottom for it)
+      var mine = listOf(singer, 'A').length + listOf(singer, 'B').length + listOf(singer, 'C').length;
+      b.innerHTML = (ME === 'Me' && !songsPick ? '<button id="whob">A B C adds to: ' + esc(singer) + ' ▾</button>' : '') +
+        '<div class="ticknote">' + Object.keys(songs).length + ' songs in all · ' + mine + ' on ' + esc(singer) + '’s lists</div>';
+      b.style.display = 'flex'; }
     var rk = repCur();                                      // which repertoire the ✓ marks belong to, and how many it has
     if (mode !== 'reps' && rk) b.insertAdjacentHTML('beforeend', '<div class="ticknote"><i>✓</i> = in ' + esc(rk.name) + ' · ' + rk.items.length + (rk.items.length === 1 ? ' song' : ' songs') + '</div>');
     paintPick();
