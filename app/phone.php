@@ -367,7 +367,7 @@ header('X-Phone: 1'); header('Cache-Control: no-store');
 <div id="pickbar"><button id="unpick">Clear</button><button class="pri" id="addpicked"></button><button id="otherrep" aria-label="Add to a different repertoire">Other ▾</button></div>
 <nav id="tabs"><button data-m="songs" class="on">Songs</button><button data-m="singers">Singers</button><button data-m="reps">Repertoires</button></nav>
 <div id="shade"></div><div id="sheet"></div>
-<div id="again"><button id="arestart">⟲ Restart</button></div>
+<div id="again"><button id="aresume">▶ Resume</button></div>
 <div id="player">
   <video id="vid" playsinline webkit-playsinline preload="auto"></video>
   <div id="wait">Loading the song…</div>
@@ -831,7 +831,9 @@ header('X-Phone: 1'); header('Cache-Control: no-store');
   var v = $('#vid'), seek = $('#pseek'), dragging = false, RUN = null, hideTimer = null;
   function mmss(x) { x = Math.max(0, Math.floor(x || 0)); return Math.floor(x / 60) + ':' + ('0' + (x % 60)).slice(-2); }
   function showBar() { var p = $('#player'); p.classList.remove('clean'); clearTimeout(hideTimer); hideTimer = setTimeout(function () { if (!v.paused && !dragging) p.classList.add('clean'); }, 4000); }
-  function play(vid, s) {
+  var SEEK = 0;                                              // where Resume picks the song up; 0 = from the beginning
+  function play(vid, s, at) {
+    SEEK = at || 0;
     var b = (baked[s.id] || []).filter(function (x) { return x.id === vid; })[0], p = b ? b.pitch : 0;
     $('#wait').textContent = 'Loading the song…'; $('#wait').style.display = '';
     v.src = blobs[vid] || songUrl(vid); audioRoute(v, (b || s).g || 0);
@@ -843,16 +845,17 @@ header('X-Phone: 1'); header('Cache-Control: no-store');
     v.play().catch(function () {});
     NOW = { vid: vid, s: s };
   }
-  var NOW = null, LAST = null;                              // LAST = the song just closed: Restart stays at the bottom and a tap on that song plays it (Claude, 1 Jan 2027)
+  var NOW = null, LAST = null;                              // LAST = the song just closed: Resume stays at the bottom and picks it up where it stopped; a tap on that song plays it from the beginning (Claude, 1 Jan 2027)
   function closePlayer() {
     var sung = v.ended || (v.duration && v.currentTime > v.duration * 0.8);
-    if (NOW) LAST = { vid: NOW.vid, s: NOW.s, run: RUN, idx: RUN ? RUN.idx : 0 };
+    if (NOW) LAST = { vid: NOW.vid, s: NOW.s, run: RUN, idx: RUN ? RUN.idx : 0, at: v.ended ? 0 : (v.currentTime || SEEK) };
     NOW = null; RUN = null; v.pause(); v.removeAttribute('src'); v.load(); $('#player').classList.remove('on'); wake(false);
-    if (LAST) { document.body.classList.add('again'); $('#arestart').textContent = '⟲ Restart — ' + LAST.s.title; }
+    if (LAST) { document.body.classList.add('again'); $('#aresume').textContent = (LAST.at >= 1 ? '▶ Resume — ' : '▶ Play again — ') + LAST.s.title; }
     if (q && sung) { q = ''; $('#q').value = ''; render(false); } else if (ready) render(true);   // the search is done once a song is sung; stopped early, the list stays where it was
   }
-  function playLast() { audioPrep(); RUN = LAST.run; if (RUN) RUN.idx = LAST.idx; play(LAST.vid, LAST.s); }
-  $('#arestart').onclick = function () { if (LAST) playLast(); };
+  function playLast(at) { audioPrep(); RUN = LAST.run; if (RUN) RUN.idx = LAST.idx; play(LAST.vid, LAST.s, at); }
+  $('#aresume').onclick = function () { if (LAST) playLast(LAST.at); };
+  v.addEventListener('loadedmetadata', function () { if (SEEK) { v.currentTime = SEEK; SEEK = 0; } });
   function runPlay(i) {
     if (!RUN) return;
     while (i < RUN.items.length && !songs[RUN.items[i].s]) i++;
