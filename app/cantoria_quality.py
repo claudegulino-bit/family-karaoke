@@ -37,7 +37,7 @@ TH = {
     "tuning_off_cents": 25,       # PITCH : farther than this from standard tuning (100 cents = 1 semitone; a song sped up by x % is off by ~17x cents)
     "tuning_min_conf": 0.30,      # PITCH : only trust a tuning reading at least this confident
     "drift_cents": 12,            # PITCH : tuning differs by more than this between two parts of the song
-    "clip_pct": 2.0,              # SOUND : % of samples pinned at full scale = distorted at the source (the loudest ~5 % of the library; the typical song is 0.06 %)
+    "clip_pct": 2.0,              # SOUND : % of samples pinned at full scale = distorted at the source (counted on each channel as it is; the typical song has none)
     "clip_pct_severe": 4.0,
     "bandwidth_hz": 10000,         # SOUND : the highest frequency that still carries sound (60 dB below the mid-range) is lower than this = dull / thin
     "bitrate_kbps": 70,           # SOUND : audio bit rate this low or lower
@@ -106,6 +106,14 @@ def steadiness(rec):
     return round(max(rng, trend), 1)
 
 
+def clip_percent(path):
+    """share of samples pinned at full scale, counted on the file's OWN channels. Never mix to mono for this: ffmpeg's mono mix adds the two
+    channels at 0.707 each, about 3 dB louder than either one, which inflated the figure several times over (found 2026-12-27)."""
+    cmd = ["ffmpeg", "-v", "error", "-i", path, "-vn", "-map", "0:a:0", "-ar", "44100", "-f", "f32le", "-"]
+    y = np.frombuffer(subprocess.run(cmd, capture_output=True).stdout, dtype=np.float32)
+    return round(100.0 * float((np.abs(y) >= 0.99).sum()) / len(y), 3) if len(y) else None
+
+
 def measure_one(f, base):
     p = os.path.join(base, f); st = os.stat(p); rec = {"file": nfc(f), "size": st.st_size, "mtime": int(st.st_mtime)}
     r = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "stream=codec_type,codec_name,duration,r_frame_rate,sample_rate,channels,bit_rate:format=duration",
@@ -129,7 +137,7 @@ def measure_one(f, base):
     # --- SOUND: one full decode at 44.1 kHz mono: clipping, bandwidth, dropouts
     x = pcm(p, 44100)
     if len(x) < 44100 * 5: rec["too_short"] = True; return rec
-    rec["clip_pct"] = round(100.0 * float((np.abs(x) >= 0.99).sum()) / len(x), 3)
+    rec["clip_pct"] = clip_percent(p)
     mid = x[len(x) // 2 - 44100 * 10: len(x) // 2 + 44100 * 10]
     if len(mid) >= 8192:
         N = 8192; k = len(mid) // N
@@ -178,7 +186,7 @@ def scores_for(rec, yt):
                 ws.append(f"it sits {abs(med):.0f} cents {'above' if med > 0 else 'below'} standard tuning, which can mean the speed was changed by about {pct:.1f} %")
     # SOUND
     so = 10.0; cp = rec.get("clip_pct")
-    if cp is not None and cp >= 0.3: so -= min(7.0, 1.2 + 1.2 * cp); wo.append(f"distorted at the source: {cp:.1f} % of the sound is pinned at full scale (a typical song: 0.06 %)")
+    if cp is not None and cp >= 0.3: so -= min(7.0, 1.2 + 1.2 * cp); wo.append(f"distorted at the source: {cp:.1f} % of the sound is pinned at full scale (most songs have almost none)")
     bw = rec.get("bandwidth_hz")
     if bw is not None and bw < TH["bandwidth_hz"]: so -= min(3.0, (TH["bandwidth_hz"] - bw) / 1500.0); wo.append(f"dull sound: nothing above {bw/1000:.1f} kHz")
     ab = rec.get("abitrate")

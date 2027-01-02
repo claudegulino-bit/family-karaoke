@@ -308,6 +308,11 @@ header('X-Phone: 1'); header('Cache-Control: no-store');
   .row.picked { box-shadow:inset 0 0 0 2px var(--blue); margin:0 -8px 2px; padding:0 8px; border-radius:10px; }
   #pickbar { display:none; position:fixed; left:0; right:0; bottom:calc(env(safe-area-inset-bottom) + 67px); z-index:7; padding:8px; background:#0f141f; border-top:2px solid var(--blue); }
   #pickbar { gap:8px; } #pickbar button { min-height:50px; } #addpicked { flex:1; min-width:0; }
+  #again { display:none; position:fixed; left:0; right:0; bottom:calc(env(safe-area-inset-bottom) + 67px); z-index:6; padding:8px; background:#0f141f; border-top:2px solid #FFF3AE; }
+  #again button { width:100%; min-height:52px; font-weight:800; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+  body.again #again { display:block; } body.again { padding-bottom:calc(env(safe-area-inset-bottom) + 160px); } body.again #msg { bottom:calc(env(safe-area-inset-bottom) + 146px); }
+  body.picking #again { display:none; }
+  .row.last { box-shadow:inset 0 0 0 2px #FFF3AE; margin:0 -8px 2px; padding:0 8px; border-radius:10px; }
   body.picking { padding-bottom:calc(env(safe-area-inset-bottom) + 160px); }
   #msg { position:fixed; left:12px; right:12px; bottom:calc(env(safe-area-inset-bottom) + 78px); z-index:9; pointer-events:none; color:var(--amber); font-size:15px; font-weight:700; text-align:center; }   /* floats over the list: nothing moves when a message comes or goes */
   #msg:not(:empty) { padding:10px 12px; background:#0f141f; border:1px solid var(--line); border-radius:12px; } body.picking #msg { bottom:calc(env(safe-area-inset-bottom) + 146px); }
@@ -362,6 +367,7 @@ header('X-Phone: 1'); header('Cache-Control: no-store');
 <div id="pickbar"><button id="unpick">Clear</button><button class="pri" id="addpicked"></button><button id="otherrep" aria-label="Add to a different repertoire">Other ▾</button></div>
 <nav id="tabs"><button data-m="songs" class="on">Songs</button><button data-m="singers">Singers</button><button data-m="reps">Repertoires</button></nav>
 <div id="shade"></div><div id="sheet"></div>
+<div id="again"><button id="arestart">⟲ Restart</button></div>
 <div id="player">
   <video id="vid" playsinline webkit-playsinline preload="auto"></video>
   <div id="wait">Loading the song…</div>
@@ -500,6 +506,7 @@ header('X-Phone: 1'); header('Cache-Control: no-store');
       var tn = tierOf(singer, s.id);
       num += '<span class="abc">' + TIERS.map(function (T, k) { return '<button data-tier="' + (k + 1) + '" data-s="' + s.id + '"' + (tn === T ? ' class="on"' : '') + ' aria-label="List ' + T + '">' + T + '</button>'; }).join('') + '</span>';
     }
+    if (LAST && LAST.s.id === s.id) picked += ' last';
     return '<div class="row' + (s.gone ? ' gone' : '') + picked + sw + '"' + ix + '>' + num + '<button class="t" data-more="' + i + '"><b>' + kl + esc(s.title) + mark + '</b><span class="sub2"><i>' + esc(s.artist) + '</i><u>' + info + '</u></span></button>' + alt +
       (s.gone ? '' : '<button class="play pri" data-play="' + vid + '" data-i="' + i + '" aria-label="Play">▶</button>') + '</div>';
   }
@@ -834,9 +841,18 @@ header('X-Phone: 1'); header('Cache-Control: no-store');
     seek.value = 0; $('#ptime').textContent = '0:00';
     $('#player').classList.add('on'); showBar(); wake(true);
     v.play().catch(function () {});
-    if (q) { q = ''; $('#q').value = ''; render(false); }   // the search is done once a song is sung
+    NOW = { vid: vid, s: s };
   }
-  function closePlayer() { RUN = null; v.pause(); v.removeAttribute('src'); v.load(); $('#player').classList.remove('on'); wake(false); }
+  var NOW = null, LAST = null;                              // LAST = the song just closed: Restart stays at the bottom and a tap on that song plays it (Claude, 1 Jan 2027)
+  function closePlayer() {
+    var sung = v.ended || (v.duration && v.currentTime > v.duration * 0.8);
+    if (NOW) LAST = { vid: NOW.vid, s: NOW.s, run: RUN, idx: RUN ? RUN.idx : 0 };
+    NOW = null; RUN = null; v.pause(); v.removeAttribute('src'); v.load(); $('#player').classList.remove('on'); wake(false);
+    if (LAST) { document.body.classList.add('again'); $('#arestart').textContent = '⟲ Restart — ' + LAST.s.title; }
+    if (q && sung) { q = ''; $('#q').value = ''; render(false); } else if (ready) render(true);   // the search is done once a song is sung; stopped early, the list stays where it was
+  }
+  function playLast() { audioPrep(); RUN = LAST.run; if (RUN) RUN.idx = LAST.idx; play(LAST.vid, LAST.s); }
+  $('#arestart').onclick = function () { if (LAST) playLast(); };
   function runPlay(i) {
     if (!RUN) return;
     while (i < RUN.items.length && !songs[RUN.items[i].s]) i++;
@@ -874,7 +890,7 @@ header('X-Phone: 1'); header('Cache-Control: no-store');
       var row = t.closest('.row'); row.classList.toggle('picked', at < 0); row.querySelector('.tick').textContent = at < 0 ? '✓' : ''; paintPick(); return;
     }
     if (t.hasAttribute('data-play')) { var e = cur[+t.getAttribute('data-i')]; audioPrep(); RUN = null; play(t.getAttribute('data-play'), e.s); return; }
-    if (t.hasAttribute('data-more')) songSheet(cur[+t.getAttribute('data-more')]);
+    if (t.hasAttribute('data-more')) { var m = cur[+t.getAttribute('data-more')]; if (LAST && m.s.id === LAST.s.id) playLast(); else songSheet(m); }
   });
   // swipe a song in a repertoire to the left and a Remove button appears, as in Mail
   var sx = 0, sy = 0, swiping = null, swipedAt = 0;
